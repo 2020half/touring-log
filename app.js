@@ -147,14 +147,18 @@ function drawHistory(){const list=$("history");list.replaceChildren();const entr
 $("photo").onchange=async()=>{const f=$("photo").files[0];if(!f)return;const rev=++photoRev,url=URL.createObjectURL(f);try{const img=new Image();img.src=url;await img.decode();if(rev===photoRev){photo=img;render()}}catch{toast("사진을 읽을 수 없습니다.")}finally{URL.revokeObjectURL(url)}};
 $("removePhoto").onclick=()=>{clearPhoto();render()};
 const imageFormats={jpeg:"image/jpeg",png:"image/png",webp:"image/webp"};
+async function readyReportFont(){
+ try{const faces=await document.fonts.load("700 28px Nexon","차량 유지비 정산 0123456789");return faces.length>0&&faces.every(face=>face.status==="loaded")}catch{return false}
+}
 $("imageFormat").value=Object.hasOwn(imageFormats,storage.imageFormat)?storage.imageFormat:"png";
 $("imageFormat").onchange=()=>{storage.imageFormat=$("imageFormat").value;persist()};
 $("export").onclick=async()=>{
  const ext=$("imageFormat").value,mime=imageFormats[ext];
  const filename=(s.vehicle||"차량").replace(/[\\/:*?"<>|]/g,"_")+"_"+(s.month||"월간")+"_유지비."+ext;
  if(!mime)return;
- await document.fonts.ready;
+ if(!await readyReportFont()){toast("넥슨 글꼴을 불러오지 못했습니다. 새로고침 후 다시 시도하세요.");return}
  if($("export").disabled)return;
+ render();
  try{
   const metadata={month:s.month,mode:s.mode,vehicle:s.vehicle,manufacturer:s.manufacturer,row:AnnualCalc.fromMonthly(s,calculate)};
   $("report").toBlob(async blob=>{
@@ -388,8 +392,8 @@ function paint(v){
  ctx.restore();ctx.restore()
 }
 document.documentElement.dataset.theme=storage.siteTheme==="light"?"light":"dark";
-setSiteFontSize(storage.siteFontSize,false);build();setSiteTheme(storage.siteTheme);document.fonts.ready.then(()=>render());
-window.TouringMonthly={records:()=>Object.values(storage.records),current:()=>({...s}),async logo(id){const custom=storage.logoUploads[id],src=custom||window.TOURING_LOGOS?.[id];if(!src)return null;const key=id+"|"+src;if(!logoCache.has(key))logoCache.set(key,await imageFrom(custom?src:await makeMask(src,id)));return logoCache.get(key)},drawLogo};
+setSiteFontSize(storage.siteFontSize,false);build();setSiteTheme(storage.siteTheme);readyReportFont().then(()=>render());
+window.TouringMonthly={records:()=>Object.values(storage.records),current:()=>({...s}),readyFont:readyReportFont,async logo(id){const custom=storage.logoUploads[id],src=custom||window.TOURING_LOGOS?.[id];if(!src)return null;const key=id+"|"+src;if(!logoCache.has(key))logoCache.set(key,await imageFrom(custom?src:await makeMask(src,id)));return logoCache.get(key)},drawLogo};
 window.addEventListener("touring-monthly-shown",render);
 reloadFuelData();
 

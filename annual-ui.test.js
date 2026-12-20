@@ -7,7 +7,7 @@ for(const id of ids){const e=new Element();e.id=id}elements.get("annualPage").hi
 const modeButtons=[new Element(),new Element()];modeButtons[0].dataset.annualMode="ev";modeButtons[1].dataset.annualMode="ice";
 const document={getElementById:id=>elements.get(id),createElement:()=>new Element(),querySelectorAll:selector=>selector==="[data-annual-mode]"?modeButtons:[],fonts:{ready:Promise.resolve()}};
 const handlers={},local={},location={hash:""};let renders=0,records=[{...MotorCalc.blank(),mode:"ev",month:"2026-01",vehicle:"아이오닉 6",fee:"60000",distance:"600",manual:{quantity:"100"}}];
-const root={document,location,localStorage:{getItem:k=>local[k]||null,setItem:(k,v)=>local[k]=v},AnnualCalc:C,MotorCalc,AnnualReport:{formats:{portrait:{sizes:[[2400,2880],[3000,3600],[4000,4800]]},landscape:{sizes:[[3840,2160],[4800,2700],[5760,3240]]}},format:v=>v==null?"—":String(v),unit:(v,u)=>v==null?"—":v+u,money:v=>v==null?"—":v+"원",render(){renders++}},TouringMonthly:{records:()=>records,current:()=>records[0],logo:async()=>null},MANUFACTURERS:[],REPORT_PRESETS:{default:{name:"기본"}},REPORT_COLOR_GROUPS:[],reportPalette:()=>({bg:"#000000",panel:"#111111",accent:"#ffffff",totalBg:"#eeeeee"}),toast:()=>{},confirm:()=>true,scrollTo:()=>{},dispatchEvent:()=>{},Event:class{},addEventListener:(k,v)=>handlers[k]=v};root.window=root;
+const root={document,location,localStorage:{getItem:k=>local[k]||null,setItem:(k,v)=>local[k]=v},AnnualCalc:C,MotorCalc,AnnualReport:{formats:{portrait:{sizes:[[2400,2880],[3000,3600],[4000,4800]]},landscape:{sizes:[[3840,2160],[4800,2700],[5760,3240]]}},format:v=>v==null?"—":String(v),unit:(v,u)=>v==null?"—":v+u,money:v=>v==null?"—":v+"원",render(){renders++}},TouringMonthly:{records:()=>records,current:()=>records[0],readyFont:async()=>true,logo:async()=>null},MANUFACTURERS:[],REPORT_PRESETS:{default:{name:"기본"}},REPORT_COLOR_GROUPS:[],reportPalette:()=>({bg:"#000000",panel:"#111111",accent:"#ffffff",totalBg:"#eeeeee"}),toast:()=>{},confirm:()=>true,scrollTo:()=>{},dispatchEvent:()=>{},Event:class{},addEventListener:(k,v)=>handlers[k]=v};root.window=root;
 vm.runInNewContext(read("annual.js"),root);
 const $=id=>elements.get(id);
 assert.equal($("homePage").hidden,false);assert.equal($("monthlyPage").hidden,true);assert.equal($("annualPage").hidden,true);assert.equal($("saveRecord").hidden,true);assert.equal($("new").hidden,true);assert.equal($("periodSwitch").hidden,true);assert.equal(document.title,"투어링 로그 | 차량 유지비");assert.equal(renders,0);
@@ -41,3 +41,13 @@ const drawRoot={document,console,TouringMonthly:{drawLogo(){}}};drawRoot.window=
 vm.runInNewContext(read("appearance.js")+"\n"+read("annual-report.js"),drawRoot);
 for(const layout of ["portrait","landscape"]){const canvas={width:0,height:0,getContext:()=>ctx},row=C.fromMonthly(records[0],MotorCalc.calculate),rs=Array(12).fill(row),total=C.aggregate(rs);drawCalls.length=0;drawRoot.AnnualReport.render(canvas,{year:2026,mode:"ev",vehicle:"아이오닉 6",layout,scale:1,design:"flat",colors:{preset:"default",colors:{}}},rs,total,null,true);assert.equal(canvas.width,layout==="landscape"?4800:3000);assert.equal(canvas.height,layout==="landscape"?2700:3600);assert(drawCalls.some(x=>x.t==="12월"));assert(drawCalls.some(x=>x.t==="연 유지비 총합"));assert(drawCalls.every(x=>x.x>=0&&x.y>=0&&x.x<=(layout==="landscape"?2400:1500)&&x.y<=(layout==="landscape"?1350:1800)));}
 console.log("PASS: both annual report formats and requested high-resolution canvas sizes; all 12 months drawn within bounds");
+const appSource=read("app.js"),fontSource=appSource.slice(appSource.indexOf("async function readyReportFont()"),appSource.indexOf('$("imageFormat").value='));
+(async()=>{
+ let requested;
+ const load=async font=>{requested=font;return [{status:"loaded"}]};
+ const check=fn=>vm.runInNewContext(fontSource+"\nreadyReportFont()",{document:{fonts:{load:fn}}});
+ assert.equal(await check(load),true);assert.equal(requested,"700 28px Nexon");
+ assert.equal(await check(async()=>[]),false);assert.equal(await check(async()=>{throw Error("font unavailable")}),false);
+ assert.ok(fs.existsSync(path.join(__dirname,"assets","NEXONLv1Gothic-Bold.otf")));assert.ok(fs.existsSync(path.join(__dirname,"assets","NEXON-LICENSE.txt")));assert.ok(fs.existsSync(path.join(__dirname,"assets","brand-assets.js")));
+ console.log("PASS: explicit Nexon font load and required published assets");
+})().catch(e=>{console.error(e);process.exitCode=1});
