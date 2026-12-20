@@ -19,6 +19,13 @@ const response=(d=date,lpg=1150)=>JSON.stringify({RESULT:{OIL:[{PRODCD:"B027",TR
  assert.equal(missing.reason,"missing-secret");
  const timeout=await officialRefresh({...options,get:async()=>{throw Error("timeout")}});assert.equal(timeout.reason,"timeout");
  const privateError=await officialRefresh({...options,get:async()=>{throw Error(options.key)}});assert.equal(privateError.reason,"connection-error");assert.ok(!JSON.stringify(privateError).includes(options.key));
+ const label=`${date.slice(0,4)}년${date.slice(4,6)}월${date.slice(6)}일`;
+ const gasHtml=`<table><tr><th>구분</th><th>고급휘발유</th><th>보통휘발유</th><th>자동차용경유</th></tr><tr><td>${label}</td><td>2000</td><td>1820</td><td>1720</td></tr></table>`;
+ const lpgHtml=`<table><tr><th>기간</th><th>자동차부탄 (원/ℓ)</th></tr><tr><td>${label}</td><td>1150</td></tr></table>`;
+ const fallback=await officialRefresh({...options,get:async()=>response(date,null),publicGet:async url=>url.includes("dopospdrg")?gasHtml:lpgHtml});
+ assert.equal(fallback.ok,true);assert.equal(fallback.reason,"missing-lpg");assert.equal(fallback.data.refreshStatus,"fallback");assert.equal(fallback.data.lpg,1150);assert.ok(ui.status(fallback.data,"lpg",+now,true).warnings.some(w=>w.includes("공개 통계")));
+ const splitDate=JSON.parse(response());splitDate.RESULT.OIL[2].TRADE_DT=older;
+ const split=await officialRefresh({...options,previous:{...previous,lpgDate:older},get:async()=>JSON.stringify(splitDate)});assert.equal(split.ok,true);assert.equal(split.data.lpgDate,older);
  calls=0;const success=await officialRefresh({...options,get:async()=>++calls===1?"invalid":response()});
  assert.equal(success.ok,true);assert.equal(calls,2);assert.equal(success.data.lpg,1150);assert.equal(success.data.lastSuccessAt,now.toISOString());assert.equal(success.data.refreshStatus,"ok");assert.ok(!JSON.stringify(success).includes(options.key));
  const status=ui.status(failed.data,"lpg",+now,true);assert.equal(status.available,true);assert.equal(status.stale,true);assert.equal(status.warnings.length>=2,true);

@@ -13,6 +13,7 @@ function formatTime(value){return new Intl.DateTimeFormat("ko-KR",{timeZone:"Asi
 function status(data,type,now=Date.now(),hosted=false){
  const q=quote(data,type,now),today=kst(now),success=timestamp(data?.lastSuccessAt,now),attempt=timestamp(data?.lastAttemptAt,now),warnings=[];
  if(data?.refreshStatus==="error")warnings.push("최근 갱신 실패 · 마지막 확인 가격 유지");
+ if(data?.refreshStatus==="fallback")warnings.push("공식 API 조회 실패 · 오피넷 공개 통계로 갱신");
  if(success!==null&&now-success>=day)warnings.push("24시간 이상 정상 갱신 없음");
  if(q.available&&q.date!==today)warnings.push("오늘 가격 미확인");
  if(!q.available)warnings.push("사용 가능한 평균가 없음");
