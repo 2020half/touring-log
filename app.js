@@ -4,7 +4,7 @@ const fmt=(v,p=0)=>v==null||!Number.isFinite(v)?"—":v.toLocaleString("ko-KR",{
 const unit=(v,u,p=0)=>v==null?"—":fmt(v,p)+u;
 const money=v=>unit(v,"원");
 const has=(obj,k)=>obj[k]!==undefined&&obj[k]!==null&&obj[k]!=="";
-const DB="motorlog-v1";let storage={drafts:{},records:{},mode:"ev",siteTheme:"light",siteFontSize:"100",logoUploads:{}},mode="ev",s,photo=null,photoRev=0,toastTimer;
+const DB="motorlog-v1";let storage={drafts:{},records:{},mode:"ev",siteTheme:"dark",siteFontSize:"100",logoUploads:{}},mode="ev",s,photo=null,photoRev=0,toastTimer;
 try{const saved=JSON.parse(localStorage.getItem(DB));if(saved&&saved.drafts&&saved.records)storage=saved}catch{}
 storage.logoUploads=storage.logoUploads||{};mode=storage.mode==="ice"?"ice":"ev";s=Object.assign(blank(mode),storage.drafts[mode]||{});
 function persist(){storage.mode=mode;storage.drafts[mode]=s;try{localStorage.setItem(DB,JSON.stringify(storage));return true}catch{document.querySelector(".local").textContent="저장 불가";return false}}
@@ -23,19 +23,14 @@ function showFuel(){
 }
 function updatePriceLabel(){
  const hosted=location.protocol==="https:"||location.protocol==="http:";
- const {date,source,value,available,today,success,attempt,next,warnings}=FuelStatus.status(window.OPINET_DATA,s.fuelType,Date.now(),hosted);
+ const {date,source,value,available,today,success}=FuelStatus.status(window.OPINET_DATA,s.fuelType,Date.now(),hosted);
  $("avgFuel").textContent=fuelName()+" 전국 평균  "+(available?unit(value,"원/L",2):"조회 불가");
  $("priceSource").hidden=!available||source!=="fazr";
- $("avgDate").textContent=available?date.replace(/(\d{4})(\d{2})(\d{2})/,"$1.$2.$3")+(date===today?" 오늘 기준":" 기준 · 오늘 가격 미확인"):"오늘 가격 미확인";
+ $("avgDate").textContent=available?date.replace(/(\d{4})(\d{2})(\d{2})/,"$1.$2.$3")+" 기준":"기준일 미확인";
  $("applyFuel").disabled=!available;
  $("applyFuel").textContent=mode==="ice"?"주유 단가에 적용":available&&date!==today?"표시된 가격 적용":"평균가 적용";
  $("priceUpdated").textContent=success!==null?"마지막 정상 갱신 "+FuelStatus.formatTime(success):"마지막 정상 갱신 시간 미확인";
  $("priceUpdated").hidden=!hosted&&success===null;
- $("priceNext").textContent=next!==null?"다음 갱신 예정 "+FuelStatus.formatTime(next)+" (한국시간)":"";
- $("priceNext").hidden=next===null;
- const notes=[...warnings];
- if(window.OPINET_DATA?.refreshStatus==="error"&&attempt!==null)notes.push("최근 시도 "+FuelStatus.formatTime(attempt));
- $("priceHelp").textContent=notes.join(" · ");$("priceHelp").hidden=!notes.length;
 }
 async function reloadFuelData(){
  if(location.protocol!=="https:"&&location.protocol!=="http:")return;
@@ -172,7 +167,7 @@ $("export").onclick=async()=>{
 };
 const brandSelect=$("manufacturer");
 for(const [id,label] of MANUFACTURERS){const opt=document.createElement("option");opt.value=id;opt.textContent=label;brandSelect.append(opt)}
-function setSiteTheme(theme){storage.siteTheme=theme==="dark"?"dark":"light";document.documentElement.dataset.theme=storage.siteTheme;const dark=storage.siteTheme==="dark";$("siteTheme").textContent=dark?"☀ 라이트 모드":"☾ 다크 모드";$("siteTheme").setAttribute("aria-pressed",String(dark));$("siteTheme").setAttribute("aria-label",dark?"라이트 모드로 전환":"다크 모드로 전환");paintManufacturer();persist()}
+function setSiteTheme(theme){storage.siteTheme=theme==="light"?"light":"dark";document.documentElement.dataset.theme=storage.siteTheme;const dark=storage.siteTheme==="dark";$("siteTheme").textContent=dark?"☀ 라이트 모드":"☾ 다크 모드";$("siteTheme").setAttribute("aria-pressed",String(dark));$("siteTheme").setAttribute("aria-label",dark?"라이트 모드로 전환":"다크 모드로 전환");paintManufacturer();persist()}
 $("siteTheme").onclick=()=>setSiteTheme(storage.siteTheme==="dark"?"light":"dark");
 function setSiteFontSize(value,save=true){
  const allowed=["90","100","110","120","130"],size=allowed.includes(String(value))?String(value):"100";
@@ -392,7 +387,7 @@ function paint(v){
 
  ctx.restore();ctx.restore()
 }
-document.documentElement.dataset.theme=storage.siteTheme==="dark"?"dark":"light";
+document.documentElement.dataset.theme=storage.siteTheme==="light"?"light":"dark";
 setSiteFontSize(storage.siteFontSize,false);build();setSiteTheme(storage.siteTheme);document.fonts.ready.then(()=>render());
 window.TouringMonthly={records:()=>Object.values(storage.records),current:()=>({...s}),async logo(id){const custom=storage.logoUploads[id],src=custom||window.TOURING_LOGOS?.[id];if(!src)return null;const key=id+"|"+src;if(!logoCache.has(key))logoCache.set(key,await imageFrom(custom?src:await makeMask(src,id)));return logoCache.get(key)},drawLogo};
 window.addEventListener("touring-monthly-shown",render);
