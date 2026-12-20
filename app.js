@@ -231,7 +231,7 @@ async function loadManufacturer(){
  if(!src){$("logoStatus").textContent="미등록 · 제조사 이름 표시";return}
  logoLoading=true;try{
   const key=id+"|"+src;let img=logoCache.get(key);if(!img){img=await imageFrom(custom?src:await makeMask(src,id));logoCache.set(key,img)}
-  if(rev!==logoRevision)return;logoLoading=false;logoMask=img;$("logoStatus").textContent=custom?"등록한 단색 로고":"내장 단색 로고";render()
+  if(rev!==logoRevision)return;logoLoading=false;logoMask=img;$("logoStatus").textContent=custom?"등록한 단색 로고":"";render()
  }catch{if(rev===logoRevision){logoLoading=false;$("logoStatus").textContent="이미지 오류 · 제조사 이름 표시";render()}}
 }
 function drawLogo(ctx,img,x,y,w,h,color){
