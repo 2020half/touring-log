@@ -16,6 +16,9 @@ const response=(d=date,lpg=1150)=>JSON.stringify({RESULT:{OIL:[{PRODCD:"B027",TR
   const result=await officialRefresh({...options,get:async()=>invalid});assert.equal(result.ok,false);assert.equal(result.data.lpg,1100);
  }
  const missing=await officialRefresh({...options,key:"",get:async()=>assert.fail("missing key must not make a request")});assert.equal(missing.ok,false);
+ assert.equal(missing.reason,"missing-secret");
+ const timeout=await officialRefresh({...options,get:async()=>{throw Error("timeout")}});assert.equal(timeout.reason,"timeout");
+ const privateError=await officialRefresh({...options,get:async()=>{throw Error(options.key)}});assert.equal(privateError.reason,"connection-error");assert.ok(!JSON.stringify(privateError).includes(options.key));
  calls=0;const success=await officialRefresh({...options,get:async()=>++calls===1?"invalid":response()});
  assert.equal(success.ok,true);assert.equal(calls,2);assert.equal(success.data.lpg,1150);assert.equal(success.data.lastSuccessAt,now.toISOString());assert.equal(success.data.refreshStatus,"ok");assert.ok(!JSON.stringify(success).includes(options.key));
  const status=ui.status(failed.data,"lpg",+now,true);assert.equal(status.available,true);assert.equal(status.stale,true);assert.equal(status.warnings.length>=2,true);

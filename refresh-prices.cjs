@@ -125,10 +125,24 @@ function safeSnapshot(previous){
 }
 async function officialRefresh({key,previous,get=download,wait=delay,now=()=>new Date(),attempts=3}={}){
  const last=safeSnapshot(previous);
+ let reason="missing-secret";
  if(key&&String(key).trim())for(let i=0;i<attempts;i++){
   try{
-   const result=apiPrices(await get("https://www.opinet.co.kr/api/avgAllPrice.do?out=json&certkey="+encodeURIComponent(String(key).trim())));
+   reason="connection-error";
+   let raw;
+   try{raw=await get("https://www.opinet.co.kr/api/avgAllPrice.do?out=json&certkey="+encodeURIComponent(String(key).trim()))}catch(e){
+    const msg=String(e?.message||"");
+    if(msg==="timeout"||e?.code==="ETIMEDOUT")reason="timeout";
+    else if(/^HTTP [1-5]\d\d$/.test(msg))reason="http-"+msg.slice(5);
+    else if(e?.code==="ENOTFOUND"||e?.code==="EAI_AGAIN")reason="dns-error";
+    else if(e?.code==="ECONNRESET")reason="connection-reset";
+    throw Error("download failed");
+   }
+   reason="invalid-response";
+   const result=apiPrices(raw);
+   reason="missing-or-invalid-prices";
    if(!result||![result.gasoline,result.diesel,result.lpg].every(isOfficialPrice))throw Error("Incomplete or invalid API prices");
+   reason="older-price-date";
    if((last.date&&result.date<last.date)||(last.lpgDate&&result.date<last.lpgDate))throw Error("Older API prices");
    const stamp=now().toISOString();
    return {ok:true,data:{...result,source:"opinet",lpgDate:result.date,lpgSource:"opinet",lastSuccessAt:stamp,lastAttemptAt:stamp,refreshStatus:"ok"}};
@@ -137,7 +151,7 @@ async function officialRefresh({key,previous,get=download,wait=delay,now=()=>new
   }
  }
  // Never log the request URL, key, or API response; they can contain credentials.
- return {ok:false,data:{...last,lastAttemptAt:now().toISOString(),refreshStatus:"error"}};
+ return {ok:false,reason,data:{...last,lastAttemptAt:now().toISOString(),refreshStatus:"error"}};
 }
 function readPrevious(){try{return JSON.parse(fs.readFileSync(target,"utf8").replace(/^window\.OPINET_DATA\s*=\s*/,"").trim().replace(/;$/,""))}catch{return null}}
 function writeSnapshot(data){const temp=target+"."+process.pid+".tmp";fs.writeFileSync(temp,"window.OPINET_DATA = "+JSON.stringify(data)+";\n");fs.renameSync(temp,target)}
@@ -145,7 +159,7 @@ async function refresh(){
  if(process.argv.includes("--api-only")){
   const result=await officialRefresh({key:process.env.OPINET_API_KEY,previous:readPrevious()});
   writeSnapshot(result.data);
-  if(!result.ok){console.warn("오피넷 공식 API 갱신 실패 · 마지막 정상 가격을 유지합니다.");process.exitCode=1;return}
+  if(!result.ok){console.warn("오피넷 공식 API 갱신 실패 ("+result.reason+") · 마지막 정상 가격을 유지합니다.");process.exitCode=1;return}
   console.log("오피넷 전국 평균가 기준일 "+result.data.date);return;
  }
  let data=await fetchPrices(process.env.OPINET_API_KEY);
