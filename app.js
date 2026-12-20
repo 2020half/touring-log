@@ -22,20 +22,32 @@ function showFuel(){
  updatePriceLabel();
 }
 function updatePriceLabel(){
- const data=window.OPINET_DATA;
- const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10).replace(/-/g,"");
- const date=s.fuelType==="lpg"?(data?.lpgDate||data?.date):data?.date;
- const source=s.fuelType==="lpg"?(data?.lpgSource||data?.source):data?.source;
- const available=!!(date && date<=today && Number.isFinite(data[s.fuelType]) && data[s.fuelType]>0);
- $("avgFuel").textContent=fuelName()+" 전국 평균  "+(available?unit(data[s.fuelType],"원/L",2):"조회 불가");
+ const hosted=location.protocol==="https:"||location.protocol==="http:";
+ const {date,source,value,available,today,success,attempt,next,warnings}=FuelStatus.status(window.OPINET_DATA,s.fuelType,Date.now(),hosted);
+ $("avgFuel").textContent=fuelName()+" 전국 평균  "+(available?unit(value,"원/L",2):"조회 불가");
  $("priceSource").hidden=!available||source!=="fazr";
  $("avgDate").textContent=available?date.replace(/(\d{4})(\d{2})(\d{2})/,"$1.$2.$3")+(date===today?" 오늘 기준":" 기준 · 오늘 가격 미확인"):"오늘 가격 미확인";
  $("applyFuel").disabled=!available;
  $("applyFuel").textContent=mode==="ice"?"주유 단가에 적용":available&&date!==today?"표시된 가격 적용":"평균가 적용";
- $("priceHelp").hidden=available&&date===today;
+ $("priceUpdated").textContent=success!==null?"마지막 정상 갱신 "+FuelStatus.formatTime(success):"마지막 정상 갱신 시간 미확인";
+ $("priceUpdated").hidden=!hosted&&success===null;
+ $("priceNext").textContent=next!==null?"다음 갱신 예정 "+FuelStatus.formatTime(next)+" (한국시간)":"";
+ $("priceNext").hidden=next===null;
+ const notes=[...warnings];
+ if(window.OPINET_DATA?.refreshStatus==="error"&&attempt!==null)notes.push("최근 시도 "+FuelStatus.formatTime(attempt));
+ $("priceHelp").textContent=notes.join(" · ");$("priceHelp").hidden=!notes.length;
 }
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)updatePriceLabel()});
+async function reloadFuelData(){
+ if(location.protocol!=="https:"&&location.protocol!=="http:")return;
+ try{
+  const response=await fetch(new URL("fuel-data.js",location.href),{cache:"no-store"});
+  if(response.ok){const next=FuelStatus.parse(await response.text());if(FuelStatus.accept(window.OPINET_DATA,next))window.OPINET_DATA=next}
+ }catch{}
+ updatePriceLabel();
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){updatePriceLabel();reloadFuelData()}});
 setInterval(updatePriceLabel,60000);
+setInterval(reloadFuelData,600000);
 $("fuelType").onchange=()=>{s.fuelType=$("fuelType").value;showFuel();render()};
 $("gasPrice").oninput=()=>{s[fuelKey()]=$("gasPrice").value;render()};
 $("applyFuel").onclick=()=>{
@@ -384,6 +396,7 @@ document.documentElement.dataset.theme=storage.siteTheme==="dark"?"dark":"light"
 setSiteFontSize(storage.siteFontSize,false);build();setSiteTheme(storage.siteTheme);document.fonts.ready.then(()=>render());
 window.TouringMonthly={records:()=>Object.values(storage.records),current:()=>({...s}),async logo(id){const custom=storage.logoUploads[id],src=custom||window.TOURING_LOGOS?.[id];if(!src)return null;const key=id+"|"+src;if(!logoCache.has(key))logoCache.set(key,await imageFrom(custom?src:await makeMask(src,id)));return logoCache.get(key)},drawLogo};
 window.addEventListener("touring-monthly-shown",render);
+reloadFuelData();
 
 
 

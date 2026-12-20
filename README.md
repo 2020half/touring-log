@@ -6,6 +6,15 @@
 
 ## 전국 주유소 평균가
 
+### GitHub Pages 자동 갱신
+
+- 저장소 Settings → Secrets and variables → Actions에 `OPINET_API_KEY`를 등록하고, Settings → Pages → Source를 **GitHub Actions**로 선택합니다.
+- `.github/workflows/update-fuel.yml`이 한국시간 매일 03:17, 09:17, 15:17, 21:17에 실행되며, Actions → Touring Log fuel prices and Pages → Run workflow에서 수동 실행할 수 있습니다. GitHub 스케줄 상황에 따라 지연될 수 있습니다.
+- 공식 API에서 휘발유·경유·LPG의 유효한 공통 기준일 가격을 확인하고, 실패하면 최대 3회 시도한 뒤 마지막 정상 가격을 보존합니다. 갱신 결과만 반영해 사이트를 자동 배포합니다. 인증키는 조회 단계에서만 사용하며 사이트에 저장하지 않습니다.
+- 조회 화면에 마지막 정상 갱신 시각, 다음 갱신 예정, 실패 및 24시간 이상 미갱신 경고를 표시합니다. 열린 웹 페이지에서도 주기적으로 갱신 정보를 확인하며, 사용자가 입력한 연료 단가는 자동으로 바꾸지 않습니다.
+
+### 로컬 실행
+
 Windows에서 Node.js가 설치된 상태로 `site/TouringLog.cmd`를 열면 유가를 갱신한 뒤 기존 `index.html`을 실행합니다. 인터넷 연결 없이 HTML을 직접 열면 마지막으로 확인한 가격과 기준일을 표시합니다. 열린 탭에서 새 가격을 보려면 갱신 후 새로고침하세요.
 
 - 오피넷 인증키가 있으면 환경 변수 `OPINET_API_KEY`에 설정한 뒤 실행하세요. 키는 서버 요청에만 쓰며 브라우저에 저장하지 않습니다.

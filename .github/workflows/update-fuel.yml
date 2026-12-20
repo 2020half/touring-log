@@ -1,0 +1,71 @@
+name: Touring Log fuel prices and Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 0,6,12,18 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: touring-log-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pages: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run regression tests
+        run: |
+          node prices.test.cjs
+          node official-prices.test.cjs
+          node calculator.test.js
+          node annual.test.js
+          node annual-ui.test.js
+          node remote-controls.test.js
+          node report-layout.test.js
+      - name: Fetch Opinet prices
+        id: prices
+        continue-on-error: true
+        env:
+          OPINET_API_KEY: ${{ secrets.OPINET_API_KEY }}
+        run: node refresh-prices.cjs --api-only
+      - name: Preserve price snapshot and refresh status
+        run: |
+          if ! git diff --quiet -- fuel-data.js; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -- fuel-data.js
+            git commit -m 'Refresh Opinet prices and status'
+            git push origin HEAD:main
+          fi
+      - uses: actions/configure-pages@v5
+      - name: Prepare website artifact
+        run: |
+          mkdir -p "$RUNNER_TEMP/touring-site"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/touring-site"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/touring-site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

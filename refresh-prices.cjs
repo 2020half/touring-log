@@ -74,7 +74,7 @@ function download(url){
     resolve(utf.includes("\uFFFD")?new TextDecoder("euc-kr").decode(bytes):utf);
    });
   });
-  const timer=setTimeout(()=>req.destroy(Error("timeout")),5000);
+  const timer=setTimeout(()=>req.destroy(Error("timeout")),10000);
   req.on("close",()=>clearTimeout(timer));
   req.on("error",reject);
  });
@@ -108,16 +108,52 @@ function mergePrices(previous,data){
  }
  return result;
 }
+// Hosted builds only use the official API. All three fuels must be valid before
+// updating prices; an unsuccessful attempt updates status metadata only.
+const isOfficialPrice=x=>validPrice(x)&&price(x)>=100&&price(x)<=10000;
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+function safeSnapshot(previous){
+ const out={};if(!previous||typeof previous!=="object")return out;
+ if(validDate(previous.date)&&isOfficialPrice(previous.gasoline)&&isOfficialPrice(previous.diesel)){
+  out.date=previous.date;out.gasoline=price(previous.gasoline);out.diesel=price(previous.diesel);out.source=previous.source==="fazr"?"fazr":"opinet";
+ }
+ if(validDate(previous.lpgDate||previous.date)&&isOfficialPrice(previous.lpg)){
+  out.lpg=price(previous.lpg);out.lpgDate=previous.lpgDate||previous.date;out.lpgSource=(previous.lpgSource||previous.source)==="fazr"?"fazr":"opinet";
+ }
+ if(typeof previous.lastSuccessAt==="string"&&Number.isFinite(Date.parse(previous.lastSuccessAt)))out.lastSuccessAt=previous.lastSuccessAt;
+ return out;
+}
+async function officialRefresh({key,previous,get=download,wait=delay,now=()=>new Date(),attempts=3}={}){
+ const last=safeSnapshot(previous);
+ if(key&&String(key).trim())for(let i=0;i<attempts;i++){
+  try{
+   const result=apiPrices(await get("https://www.opinet.co.kr/api/avgAllPrice.do?out=json&certkey="+encodeURIComponent(String(key).trim())));
+   if(!result||![result.gasoline,result.diesel,result.lpg].every(isOfficialPrice))throw Error("Incomplete or invalid API prices");
+   if((last.date&&result.date<last.date)||(last.lpgDate&&result.date<last.lpgDate))throw Error("Older API prices");
+   const stamp=now().toISOString();
+   return {ok:true,data:{...result,source:"opinet",lpgDate:result.date,lpgSource:"opinet",lastSuccessAt:stamp,lastAttemptAt:stamp,refreshStatus:"ok"}};
+  }catch{
+   if(i+1<attempts)await wait(2000*(i+1));
+  }
+ }
+ // Never log the request URL, key, or API response; they can contain credentials.
+ return {ok:false,data:{...last,lastAttemptAt:now().toISOString(),refreshStatus:"error"}};
+}
+function readPrevious(){try{return JSON.parse(fs.readFileSync(target,"utf8").replace(/^window\.OPINET_DATA\s*=\s*/,"").trim().replace(/;$/,""))}catch{return null}}
+function writeSnapshot(data){const temp=target+"."+process.pid+".tmp";fs.writeFileSync(temp,"window.OPINET_DATA = "+JSON.stringify(data)+";\n");fs.renameSync(temp,target)}
 async function refresh(){
+ if(process.argv.includes("--api-only")){
+  const result=await officialRefresh({key:process.env.OPINET_API_KEY,previous:readPrevious()});
+  writeSnapshot(result.data);
+  if(!result.ok){console.warn("오피넷 공식 API 갱신 실패 · 마지막 정상 가격을 유지합니다.");process.exitCode=1;return}
+  console.log("오피넷 전국 평균가 기준일 "+result.data.date);return;
+ }
  let data=await fetchPrices(process.env.OPINET_API_KEY);
  if(!data)throw Error("price unavailable");
- let previous=null;
- try{previous=JSON.parse(fs.readFileSync(target,"utf8").replace(/^window\.OPINET_DATA\s*=\s*/,"").trim().replace(/;$/,""))}catch{}
+ const previous=readPrevious();
  data=mergePrices(previous,data);
- const temp=target+"."+process.pid+".tmp";
- fs.writeFileSync(temp,"window.OPINET_DATA = "+JSON.stringify(data)+";\n");
- fs.renameSync(temp,target);
+ writeSnapshot(data);
  console.log("오피넷 전국 평균가 기준일 "+data.date);
 }
 if(require.main===module)refresh().catch(()=>{console.warn("오피넷 연결 실패 · 기존 유가를 유지합니다.");process.exitCode=1});
-module.exports={apiPrices,dailyPrices,dailyLpgPrice,publishedPrices,fetchPrices,mergePrices,kst};
+module.exports={apiPrices,dailyPrices,dailyLpgPrice,publishedPrices,fetchPrices,mergePrices,officialRefresh,safeSnapshot,kst};
