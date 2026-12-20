@@ -2,7 +2,7 @@
 "use strict";
 const $=id=>document.getElementById(id),C=AnnualCalc,R=AnnualReport,DB="motorlog-annual-v1",records=()=>TouringMonthly.records(),modes=["ev","ice"];
 const money=R.money,unit=R.unit,fmt=R.format,clone=x=>JSON.parse(JSON.stringify(x));
-let db={drafts:{},saved:{},selected:null},active=false,config,year,mode,vehicle,month=1,method="auto",rows=[],summary,logo=null,logoRev=0,importRev=0,ocrBusy=false,inputDraft={};
+let db={drafts:{},saved:{},selected:null},active=false,currentRoute=null,config,year,mode,vehicle,month=1,method="auto",rows=[],summary,logo=null,logoRev=0,importRev=0,ocrBusy=false,inputDraft={};
 try{const v=JSON.parse(localStorage.getItem(DB));if(v?.drafts&&v?.saved)db=v}catch{}
 function initialContext(){const latest=records().slice().sort((a,b)=>b.month.localeCompare(a.month))[0],current=TouringMonthly.current(),matching=records().some(r=>r.mode===current.mode&&r.vehicle===current.vehicle&&r.month?.slice(0,4)===current.month?.slice(0,4));const r=matching?current:latest||current;return db.selected||{year:r.month?.slice(0,4)||new Date().getFullYear(),mode:r.mode,vehicle:r.vehicle||""}}
 const key=()=>JSON.stringify([String(year),mode,vehicle]);
@@ -138,10 +138,13 @@ $("annualResetAll").onclick=()=>{
  if(!confirm(year+"년 · "+(vehicle||"차량 이름 미입력")+"의 연간 정산을 전체 초기화할까요?\n\n자동으로 불러온 기록, 직접 입력, 사진 인식 기록이 이 연간 화면에서 모두 비워집니다. 원본 월간 저장 기록은 삭제하지 않으며 ‘월간 기록 불러오기’로 다시 가져올 수 있습니다."))return;
  config.overrides={};config.suppressedMonths=Array.from({length:12},(_,i)=>i+1);refreshRows();persist();selectMonth(1);render();toast("연간 기록을 모두 초기화했습니다. 원본 월간 기록은 유지됩니다.")
 };
-function route(){const next=location.hash==="#annual";if(active===next&&config)return;active=next;$("monthlyPage").hidden=active;$("annualPage").hidden=!active;$("periodSwitch").textContent=active?"← 월간 차량 유지비":"연간 차량 유지비 →";$("periodSwitch").setAttribute("aria-label",active?"월간 차량 유지비로 전환":"연간 차량 유지비로 전환");
- document.title="투어링 로그 | "+(active?"연간 차량 유지비":"월간 차량 유지비");
+function route(){const next=location.hash==="#annual"?"annual":location.hash==="#monthly"?"monthly":"home";if(currentRoute===next)return;currentRoute=next;active=next==="annual";const home=next==="home";
+ $("homePage").hidden=!home;$("monthlyPage").hidden=next!=="monthly";$("annualPage").hidden=!active;
+ $("new").hidden=home;$("saveRecord").hidden=home;$("periodSwitch").hidden=home;
+ $("periodSwitch").textContent=active?"← 월간 차량 유지비":"연간 차량 유지비 →";$("periodSwitch").setAttribute("aria-label",active?"월간 차량 유지비로 전환":"연간 차량 유지비로 전환");
+ document.title="투어링 로그 | "+(home?"차량 유지비":active?"연간 차량 유지비":"월간 차량 유지비");
  $("annualResetAll").hidden=!active;
- if(active){if(!config){const initial=initialContext();loadContext(initial.year,initial.mode,initial.vehicle,false)}else{refreshRows();build()}$("saveRecord").disabled=false;document.fonts.ready.then(()=>paint())}else{importRev++;ocrBusy=false;$("saveRecord").disabled=false;try{window.dispatchEvent(new Event("touring-monthly-shown"))}catch{}}
+ if(active){if(!config){const initial=initialContext();loadContext(initial.year,initial.mode,initial.vehicle,false)}else{refreshRows();build()}$("saveRecord").disabled=false;document.fonts.ready.then(()=>paint())}else{importRev++;ocrBusy=false;$("saveRecord").disabled=false;if(!home)try{window.dispatchEvent(new Event("touring-monthly-shown"))}catch{}}
  window.scrollTo(0,0);
 }
 $("periodSwitch").onclick=()=>{location.hash=active?"monthly":"annual"};window.addEventListener("hashchange",route);route();
