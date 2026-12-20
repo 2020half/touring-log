@@ -1,0 +1,22 @@
+const assert=require("assert").strict;
+const {blank,calculate}=require("./calculator"),C=require("./annual-calculator"),D=require("./report-data"),O=require("./report-ocr");
+const a={...blank("ev"),month:"2026-01",vehicle:"아이오닉 6",distance:"1200",odo:"30000",fee:"60000",points:"10000",toll:"20000",manual:{quantity:"200"},insurance:"120000"};
+const b={...a,month:"2026-02",distance:"600",odo:"30600",fee:"50000",points:"0",toll:"10000",manual:{quantity:"100",eff:"4"},insurance:""};
+const rows=C.recordsFor([a,b,{...a,vehicle:"다른 차"},{...b,month:"2025-02"},{...b,mode:"ice"}],"2026","ev","아이오닉 6",calculate);
+assert.equal(rows.filter(Boolean).length,2);assert.equal(rows[2],null);
+const v=C.aggregate(rows.map(x=>x?.row));assert.equal(v.count,2);assert.equal(v.odo,30600);assert.equal(v.distance,1800);assert.equal(v.total,130000);assert.equal(v.fixedTotal,120000);assert.equal(v.grandTotal,250000);assert.equal(v.meanMonth,65000);
+assert.equal(v.rate,110000/300);assert.equal(v.eff,1800/(1200/6+600/4));assert.equal(v.perKm,130000/1800);
+const manual=C.normalize({distance:500,gross:60000,points:10000,quantity:40,toll:0,extraTotal:0});assert.equal(manual.rate,1500);assert.equal(manual.eff,12.5);assert.equal(manual.total,50000);
+const ev=C.deriveInput({gross:60000,rate:300,distance:1200,points:10000,toll:20000},31).row;assert.equal(ev.quantity,200);assert.equal(ev.eff,6);assert.equal(ev.paid,50000);assert.equal(ev.total,70000);assert.equal(ev.days,31);
+const ice=C.deriveInput({gross:120000,quantity:75,distance:1050,insurance:50000,carTax:20000},28).row;assert.equal(ice.rate,1600);assert.equal(ice.eff,14);assert.equal(ice.total,120000);assert.equal(ice.fixedTotal,70000);
+assert.equal(C.deriveInput({quantity:50,rate:1600},30).row.gross,80000);assert.equal(C.deriveInput({paid:70000,points:10000},30).row.gross,80000);assert.equal(C.deriveInput({gross:50000,paid:45000},30).row.points,5000);assert.equal(C.deriveInput({gross:50000,total:42000},30).row.total,42000);assert.equal(C.deriveInput({gross:0},30).row.total,0);assert.equal(C.deriveInput({},30).row.days,null);assert(C.deriveInput({gross:100,points:200}).errors.length);assert(C.deriveInput({gross:-1}).errors.length);
+assert.equal(C.aggregate([null,null]).total,null);assert.equal(C.aggregate([{total:0}]).total,0);assert.equal(C.aggregate([{distance:100},{total:10000}]).perKm,null);
+assert.equal(C.aggregate([{distance:100,eff:5},{distance:100,eff:10}]).eff,200/30);
+const image=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l14AAAAASUVORK5CYII=","base64");
+const jpg=Buffer.from([255,216,255,217]),webp=Buffer.from("524946460400000057454250","hex");
+const metadata={month:"2026-01",mode:"ev",vehicle:"아이오닉 6",row:rows[0].row};
+for(const original of [image,jpg,webp]){const embed=D.attach(original,metadata);assert.deepEqual(D.read(embed),metadata);assert.equal(D.read(original),null)}
+const o=O.parse("2026년 12월 차량 유지비 정산\nEV\n이번 달 유지비 총합\n72,803원\n월 주행거리 1,100 km\n누적 주행거리 43,000 km\n평균 전비 6.1 km/kWh\n충전비 · 차감 전 51,392원\n총 충전량 300 kWh\n평균 단가 295 원/kWh\n포인트·할인 10,000원\n충전 실결제 41,392원\n통행료 21,411원\n미운행 1일 / 31일\n유지비 포함 차량 총비용 100,000원");
+assert.equal(o.month,"2026-12");assert.equal(o.mode,"ev");assert.equal(o.row.total,72803);assert.equal(o.row.distance,1100);assert.equal(o.row.eff,6.1);assert.equal(o.row.gross,51392);assert.equal(o.row.quantity,300);assert.equal(o.row.rate,295);assert.equal(o.row.paid,41392);assert.equal(o.row.extraTotal,10000);assert.equal(o.row.fixedTotal,27197);assert.equal(o.row.idle,1);assert.equal(o.row.days,31);
+assert.equal(O.parse("사진 없음").recognized,0);
+console.log("PASS: annual year/vehicle/mode filtering, partial/zero values, weighted averages, manual calculations, PNG/JPEG/WebP metadata round trips, OCR text parsing");
