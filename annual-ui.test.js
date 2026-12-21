@@ -61,6 +61,24 @@ for(const layout of ["portrait","landscape"]){
  const d=drawRoot.AnnualReport.dimensions(cfg,total);assert.equal(canvas.height,d.height);assert(canvas.height>(layout==="landscape"?2700:3600));assert(drawCalls.every(x=>x.y<=d.logicalHeight));
 }
 console.log("PASS: annual report renders each named expense, expands image height for long lists");
+// Both pages read the shared manufacturer catalog and the offline embedded asset bundle.
+const brandRoot={window:{}};
+vm.runInNewContext(read("appearance.js")+"\nwindow.manufacturers=MANUFACTURERS;",brandRoot);
+vm.runInNewContext(read("assets/brand-assets.js"),brandRoot);
+const brandList=brandRoot.window.manufacturers,brandAssets=brandRoot.window.TOURING_LOGOS;
+assert.equal(brandList.length,24);assert.equal(Object.keys(brandAssets).length,24);
+assert.equal(new Set(brandList.map(b=>b[0])).size,24);
+for(const [id] of brandList)assert.ok(brandAssets[id]?.startsWith("data:image/"),"missing embedded logo: "+id);
+const newBrands=[["rollsroyce","롤스로이스","rolls-royce.webp"],["maserati","마세라티","maserati.png"],["lamborghini","람보르기니","lamborghini.svg"],["ferrari","페라리","ferrari.svg"],["bentley","벤틀리","bentley.png"]];
+for(const [id,title,file] of newBrands){
+ assert.ok(brandList.some(b=>b[0]===id&&b[1]===title));
+ const source=fs.readFileSync(path.join(__dirname,"assets","logos",file));
+ assert.deepEqual(Buffer.from(brandAssets[id].split(",")[1],"base64"),source);
+}
+const maserati=fs.readFileSync(path.join(__dirname,"assets/logos/maserati.png"));
+assert.equal(maserati.readUInt32BE(16),1280);assert.equal(maserati.readUInt32BE(20),134,"wordmark crop must exclude upper trident");
+const ferrari=read("assets/logos/ferrari.svg");assert.match(ferrari,/fill="#000000"/);assert.ok(!ferrari.includes("#FF2800"));
+console.log("PASS: 24 shared manufacturer choices and embedded logo assets; cropped Maserati wordmark and monochrome Ferrari");
 const appSource=read("app.js"),fontSource=appSource.slice(appSource.indexOf("async function readyReportFont()"),appSource.indexOf('$("imageFormat").value='));
 assert.match(html,/id="annualResetAll" hidden>연간 기록 초기화<\/button>/);
 assert.match(html,/id="remoteResetAll" hidden>.*?<span>연간 기록 초기화<\/span>/);

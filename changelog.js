@@ -4,6 +4,7 @@
 // project conversation, and GitHub commits. Add the next release at the top;
 // keep the public summary focused on features that are still available.
 const releases=[
+ {version:"0.16",title:"차량 제조사 로고 추가",changes:["롤스로이스·마세라티·람보르기니·페라리·벤틀리 제조사 및 단색 리포트 로고 추가"]},
  {version:"0.15",title:"정산 기록 초기화 개선",changes:["연간 기록 초기화 명칭 구분","모든 월간·연간 기록 및 작성 중인 정산을 삭제하는 완전 초기화와 두 번의 확인"]},
  {version:"0.14",title:"연간 유지비 입력 화면 개선",changes:["기타 유지비를 추가했을 때만 관련 비용 합계 표시"]},
  {version:"0.13",title:"기타 유지비 입력 통합",changes:["월간·연간에서 비용 항목 이름과 금액을 자유롭게 입력하고 합산 구분 유지","리포트에 사용자 지정 비용 항목별 금액 표시","오피넷 연결 안내 추가"]},

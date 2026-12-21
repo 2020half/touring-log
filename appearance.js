@@ -27,7 +27,8 @@ const REPORT_COLOR_GROUPS=[
  ["distance","월 주행거리","cardText"],["eff","평균 전비·연비","cardText"],["odo","누적 주행거리","cardText"],["delta","전월 대비","text"],["avg","하루 평균","text"],["idle","미운행 일수","muted"],["perKm","1km당 유지비","muted"],["fee","총 충전·주유비","text"],["quantity","총 충전·주유량","text"],["rate","평균 단가","text"],["rangeEff","남은 거리 반영 전비","text"],["gasEq","전비를 연비로 환산 시","text"],["gasRange","남은 거리 반영 환산","text"],["gasPrice","비교용 연료 단가","text"],["paid","실결제 금액","text"],["toll","통행료","text"],["points","포인트·할인","text"],["extra","기타 유지비","text"],["fixed","할부금 등 추가 비용","totalLabel"],["grandTotal","차량 총비용","totalValue"]]]
 ];
 const MANUFACTURERS=[
- ["hyundai","현대자동차","HYUNDAI"],["kia","기아자동차","KIA"],["genesis","제네시스","GENESIS"],["renault","르노","RENAULT"],["chevrolet","쉐보레","CHEVROLET"],["kgm","KGM(쌍용)","KGM"],["tesla","테슬라","TESLA"],["mercedes","벤츠","MERCEDES-BENZ"],["bmw","BMW","BMW"],["audi","아우디","AUDI"],["volkswagen","폭스바겐","VOLKSWAGEN"],["cadillac","캐딜락","CADILLAC"],["volvo","볼보","VOLVO"],["toyota","토요타","TOYOTA"],["lexus","렉서스","LEXUS"],["porsche","포르쉐","PORSCHE"],["mini","미니","MINI"],["jeep","지프","JEEP"],["byd","BYD","BYD"]
+ ["hyundai","현대자동차","HYUNDAI"],["kia","기아자동차","KIA"],["genesis","제네시스","GENESIS"],["renault","르노","RENAULT"],["chevrolet","쉐보레","CHEVROLET"],["kgm","KGM(쌍용)","KGM"],["tesla","테슬라","TESLA"],["mercedes","벤츠","MERCEDES-BENZ"],["bmw","BMW","BMW"],["audi","아우디","AUDI"],["volkswagen","폭스바겐","VOLKSWAGEN"],["cadillac","캐딜락","CADILLAC"],["volvo","볼보","VOLVO"],["toyota","토요타","TOYOTA"],["lexus","렉서스","LEXUS"],["porsche","포르쉐","PORSCHE"],["mini","미니","MINI"],["jeep","지프","JEEP"],["byd","BYD","BYD"],
+ ["rollsroyce","롤스로이스","ROLLS-ROYCE"],["maserati","마세라티","MASERATI"],["lamborghini","람보르기니","LAMBORGHINI"],["ferrari","페라리","FERRARI"],["bentley","벤틀리","BENTLEY"]
 ];
 function reportPalette(settings){
  const preset=REPORT_PRESETS[settings?.preset]||REPORT_PRESETS.default, custom=settings?.colors||{};
