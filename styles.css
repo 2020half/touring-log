@@ -190,5 +190,7 @@ button.annual-table-row:hover{border-color:#a0b76e}button.annual-table-row[aria-
 .home-install{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:20px;text-align:center}
 .home-install:has(>button[hidden]){display:none}
 .home-install .button{min-width:140px;padding:12px 20px}
+.home-install .pwa-tag{font-size:calc(10px * var(--ui-font-scale,1));font-weight:600;color:#687781;margin-top:-3px;letter-spacing:.2px}
+[data-theme=dark] .home-install .pwa-tag{color:#a5b5bc}
 .home-install p{font-size:calc(12px * var(--ui-font-scale,1));color:#687781;margin:0;line-height:1.6;word-break:keep-all}
 [data-theme=dark] .home-install p{color:#a5b5bc}
