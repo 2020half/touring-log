@@ -1,1 +1,1 @@
-window.OPINET_DATA = {"date":"20261220","gasoline":1814.84,"diesel":1806.63,"lpg":1178,"lpgDate":"20261220","lpgSource":"opinet","source":"opinet","lastSuccessAt":"2026-12-20T21:32:38.627Z","lastAttemptAt":"2026-12-20T21:32:38.627Z","refreshStatus":"fallback"};
+window.OPINET_DATA = {"date":"20261220","gasoline":1814.84,"diesel":1806.63,"lpg":1178,"lpgDate":"20261220","lpgSource":"opinet","source":"opinet","lastSuccessAt":"2026-12-21T05:21:18.931Z","lastAttemptAt":"2026-12-21T05:21:18.931Z","refreshStatus":"fallback"};
