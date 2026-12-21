@@ -6,8 +6,8 @@ class Element{constructor(){this.children=[];this.value="";this.hidden=false;thi
 for(const id of ids){const e=new Element();e.id=id}elements.get("annualPage").hidden=true;
 const modeButtons=[new Element(),new Element()];modeButtons[0].dataset.annualMode="ev";modeButtons[1].dataset.annualMode="ice";
 const document={getElementById:id=>elements.get(id),createElement:()=>new Element(),querySelectorAll:selector=>selector==="[data-annual-mode]"?modeButtons:[],fonts:{ready:Promise.resolve()}};
-const handlers={},local={},location={hash:""};let renders=0,records=[{...MotorCalc.blank(),mode:"ev",month:"2026-01",vehicle:"아이오닉 6",fee:"60000",distance:"600",manual:{quantity:"100"}}];
-const root={document,location,localStorage:{getItem:k=>local[k]||null,setItem:(k,v)=>local[k]=v},AnnualCalc:C,MotorCalc,AnnualReport:{formats:{portrait:{sizes:[[2400,2880],[3000,3600],[4000,4800]]},landscape:{sizes:[[3840,2160],[4800,2700],[5760,3240]]}},format:v=>v==null?"—":String(v),unit:(v,u)=>v==null?"—":v+u,money:v=>v==null?"—":v+"원",render(){renders++}},TouringMonthly:{records:()=>records,current:()=>records[0],readyFont:async()=>true,logo:async()=>null},MANUFACTURERS:[],REPORT_PRESETS:{default:{name:"기본"}},REPORT_COLOR_GROUPS:[],reportPalette:()=>({bg:"#000000",panel:"#111111",accent:"#ffffff",totalBg:"#eeeeee"}),toast:()=>{},confirm:()=>true,scrollTo:()=>{},dispatchEvent:()=>{},Event:class{},addEventListener:(k,v)=>handlers[k]=v};root.window=root;
+const handlers={},local={},location={hash:"",reload(){reloads++}};let renders=0,reloads=0,records=[{...MotorCalc.blank(),mode:"ev",month:"2026-01",vehicle:"아이오닉 6",fee:"60000",distance:"600",manual:{quantity:"100"}}];
+const root={document,location,localStorage:{getItem:k=>local[k]||null,setItem:(k,v)=>local[k]=v,removeItem:k=>delete local[k]},AnnualCalc:C,MotorCalc,AnnualReport:{formats:{portrait:{sizes:[[2400,2880],[3000,3600],[4000,4800]]},landscape:{sizes:[[3840,2160],[4800,2700],[5760,3240]]}},format:v=>v==null?"—":String(v),unit:(v,u)=>v==null?"—":v+u,money:v=>v==null?"—":v+"원",render(){renders++}},TouringMonthly:{records:()=>records,current:()=>records[0]||MotorCalc.blank(),clearRecords(){records=[]},readyFont:async()=>true,logo:async()=>null},MANUFACTURERS:[],REPORT_PRESETS:{default:{name:"기본"}},REPORT_COLOR_GROUPS:[],reportPalette:()=>({bg:"#000000",panel:"#111111",accent:"#ffffff",totalBg:"#eeeeee"}),toast:()=>{},confirm:()=>true,scrollTo:()=>{},dispatchEvent:()=>{},Event:class{},addEventListener:(k,v)=>handlers[k]=v};root.window=root;
 vm.runInNewContext(read("annual.js"),root);
 const $=id=>elements.get(id);
 assert.equal($("homePage").hidden,false);assert.equal($("monthlyPage").hidden,true);assert.equal($("annualPage").hidden,true);assert.equal($("saveRecord").hidden,true);assert.equal($("new").hidden,true);assert.equal($("periodSwitch").hidden,true);assert.equal(document.title,"투어링 로그 | 차량 유지비");assert.equal(renders,0);
@@ -62,6 +62,32 @@ for(const layout of ["portrait","landscape"]){
 }
 console.log("PASS: annual report renders each named expense, expands image height for long lists");
 const appSource=read("app.js"),fontSource=appSource.slice(appSource.indexOf("async function readyReportFont()"),appSource.indexOf('$("imageFormat").value='));
+assert.match(html,/id="annualResetAll" hidden>연간 기록 초기화<\/button>/);
+assert.match(html,/id="remoteResetAll" hidden>.*?<span>연간 기록 초기화<\/span>/);
+assert.match(html,/<footer class="site-footer"><button[^>]*id="completeReset">완전 초기화<\/button><details><summary>글꼴 라이선스 원문/);
+// Verify the real monthly reset helper writes only empty records and drafts,
+// preserves non-record settings and also clears in-memory state.
+const resetSource=appSource.slice(appSource.indexOf("function clearMonthlyRecords()"),appSource.indexOf("window.TouringMonthly="));
+const monthlyState={drafts:{ev:records[0],ice:{...records[0],mode:"ice"}},records:{ev:records[0],ice:{...records[0],mode:"ice"}},mode:"ice",siteTheme:"light",siteFontSize:"120",logoUploads:{test:"logo"},imageFormat:"jpeg"};
+const initialMonthly=JSON.stringify(monthlyState);
+let clearedPhoto=0;
+root.TouringMonthly.clearRecords=()=>{
+ const mock={DB:"motorlog-v1",storage:JSON.parse(local["motorlog-v1"]),mode:"ice",s:records[0],blank:MotorCalc.blank,localStorage:root.localStorage,clearPhoto:()=>clearedPhoto++};
+ vm.runInNewContext(resetSource+"\nclearMonthlyRecords()",mock);
+ assert.deepEqual(Object.keys(mock.storage.records),[]);assert.deepEqual(Object.keys(mock.storage.drafts),[]);assert.equal(mock.mode,"ev");assert.equal(mock.s.vehicle,"");
+ records=[];
+};
+local["motorlog-v1"]=initialMonthly;const annualBefore=local["motorlog-annual-v1"];let confirmations=[];
+root.confirm=message=>{confirmations.push(message);return false};$("completeReset").onclick();
+assert.equal(confirmations.length,1);assert.equal(local["motorlog-v1"],initialMonthly);assert.equal(local["motorlog-annual-v1"],annualBefore);assert.equal(reloads,0);
+confirmations=[];root.confirm=message=>{confirmations.push(message);return confirmations.length===1};$("completeReset").onclick();
+assert.equal(confirmations.length,2);assert.equal(local["motorlog-v1"],initialMonthly);assert.equal(local["motorlog-annual-v1"],annualBefore);assert.equal(reloads,0);
+confirmations=[];root.confirm=message=>{confirmations.push(message);return true};$("completeReset").onclick();
+assert.equal(confirmations.length,2);assert.equal(clearedPhoto,1);assert.equal(records.length,0);assert.equal(local["motorlog-annual-v1"],undefined);
+const monthlyAfter=JSON.parse(local["motorlog-v1"]);assert.deepEqual(monthlyAfter.records,{});assert.deepEqual(monthlyAfter.drafts,{});assert.equal(monthlyAfter.siteTheme,"light");assert.equal(monthlyAfter.siteFontSize,"120");assert.deepEqual(monthlyAfter.logoUploads,{test:"logo"});assert.equal(monthlyAfter.imageFormat,"jpeg");
+assert(local["motorlog-reset-v1"]);assert.equal(location.hash,"#home");assert.equal($("homePage").hidden,false);assert.equal($("annualPage").hidden,true);assert.equal(reloads,1);
+handlers.storage({key:"motorlog-reset-v1",newValue:local["motorlog-reset-v1"]});assert.equal(reloads,2);
+console.log("PASS: complete reset cancels safely at either confirmation, clears both record stores and drafts, preserves preferences, returns home, and refreshes other tabs");
 (async()=>{
  let requested;
  const load=async font=>{requested=font;return [{status:"loaded"}]};

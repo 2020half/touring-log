@@ -4,10 +4,10 @@ const fmt=(v,p=0)=>v==null||!Number.isFinite(v)?"—":v.toLocaleString("ko-KR",{
 const unit=(v,u,p=0)=>v==null?"—":fmt(v,p)+u;
 const money=v=>unit(v,"원");
 const has=(obj,k)=>obj[k]!==undefined&&obj[k]!==null&&obj[k]!=="";
-const DB="motorlog-v1";let storage={drafts:{},records:{},mode:"ev",siteTheme:"dark",siteFontSize:"100",logoUploads:{}},mode="ev",s,photo=null,photoRev=0,toastTimer;
-try{const saved=JSON.parse(localStorage.getItem(DB));if(saved&&saved.drafts&&saved.records)storage=saved}catch{}
+const DB="motorlog-v1",RESET_SIGNAL="motorlog-reset-v1";let storage={drafts:{},records:{},mode:"ev",siteTheme:"dark",siteFontSize:"100",logoUploads:{}},mode="ev",s,photo=null,photoRev=0,toastTimer,monthlyResetEpoch=null;
+try{monthlyResetEpoch=localStorage.getItem(RESET_SIGNAL);const saved=JSON.parse(localStorage.getItem(DB));if(saved&&saved.drafts&&saved.records)storage=saved}catch{}
 storage.logoUploads=storage.logoUploads||{};mode=storage.mode==="ice"?"ice":"ev";s=Object.assign(blank(mode),storage.drafts[mode]||{});
-function persist(){storage.mode=mode;storage.drafts[mode]=s;try{localStorage.setItem(DB,JSON.stringify(storage));return true}catch{document.querySelector(".local").textContent="저장 불가";return false}}
+function persist(){storage.mode=mode;storage.drafts[mode]=s;try{if(localStorage.getItem(RESET_SIGNAL)!==monthlyResetEpoch)return false;localStorage.setItem(DB,JSON.stringify(storage));return true}catch{document.querySelector(".local").textContent="저장 불가";return false}}
 function toast(msg){$("toast").textContent=msg;$("toast").classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>$("toast").classList.remove("show"),2800)}
 const drive=[["odo","총 누적 주행거리 (km)"],["distance","이번 달 주행거리 (km)"],["prevDistance","전월 주행거리 (km)"],["idle","미운행 일수"]];
 
@@ -354,7 +354,13 @@ function paint(v){
 }
 document.documentElement.dataset.theme=storage.siteTheme==="light"?"light":"dark";
 setSiteFontSize(storage.siteFontSize,false);build();setSiteTheme(storage.siteTheme);readyReportFont().then(()=>render());
-window.TouringMonthly={records:()=>Object.values(storage.records),current:()=>({...s}),readyFont:readyReportFont,async logo(id){const custom=storage.logoUploads[id],src=custom||window.TOURING_LOGOS?.[id];if(!src)return null;const key=id+"|"+src;if(!logoCache.has(key))logoCache.set(key,await imageFrom(custom?src:await makeMask(src,id)));return logoCache.get(key)},drawLogo};
+// Clear all record data, including drafts, while preserving site preferences and uploaded brand logos.
+function clearMonthlyRecords(){
+ const next={...storage,drafts:{},records:{},mode:"ev"};
+ localStorage.setItem(DB,JSON.stringify(next));
+ storage=next;mode="ev";s=blank(mode);clearPhoto();
+}
+window.TouringMonthly={records:()=>Object.values(storage.records),current:()=>({...s}),clearRecords:clearMonthlyRecords,readyFont:readyReportFont,async logo(id){const custom=storage.logoUploads[id],src=custom||window.TOURING_LOGOS?.[id];if(!src)return null;const key=id+"|"+src;if(!logoCache.has(key))logoCache.set(key,await imageFrom(custom?src:await makeMask(src,id)));return logoCache.get(key)},drawLogo};
 window.addEventListener("touring-monthly-shown",render);
 
 

@@ -1,14 +1,14 @@
 (function(){
 "use strict";
-const $=id=>document.getElementById(id),C=AnnualCalc,R=AnnualReport,DB="motorlog-annual-v1",records=()=>TouringMonthly.records(),modes=["ev","ice"];
+const $=id=>document.getElementById(id),C=AnnualCalc,R=AnnualReport,DB="motorlog-annual-v1",RESET_EVENT="motorlog-reset-v1",records=()=>TouringMonthly.records(),modes=["ev","ice"];
 const money=R.money,unit=R.unit,fmt=R.format,clone=x=>JSON.parse(JSON.stringify(x));
-let db={drafts:{},saved:{},selected:null},active=false,currentRoute=null,config,year,mode,vehicle,month=1,method="auto",rows=[],summary,logo=null,logoRev=0,importRev=0,ocrBusy=false,inputDraft={};
-try{const v=JSON.parse(localStorage.getItem(DB));if(v?.drafts&&v?.saved)db=v}catch{}
+let db={drafts:{},saved:{},selected:null},active=false,currentRoute=null,config,year,mode,vehicle,month=1,method="auto",rows=[],summary,logo=null,logoRev=0,importRev=0,ocrBusy=false,inputDraft={},resetEpoch=null;
+try{resetEpoch=localStorage.getItem(RESET_EVENT);const v=JSON.parse(localStorage.getItem(DB));if(v?.drafts&&v?.saved)db=v}catch{}
 function initialContext(){const latest=records().slice().sort((a,b)=>b.month.localeCompare(a.month))[0],current=TouringMonthly.current(),matching=records().some(r=>r.mode===current.mode&&r.vehicle===current.vehicle&&r.month?.slice(0,4)===current.month?.slice(0,4));const r=matching?current:latest||current;return db.selected||{year:r.month?.slice(0,4)||new Date().getFullYear(),mode:r.mode,vehicle:r.vehicle||""}}
 const key=()=>JSON.stringify([String(year),mode,vehicle]);
 const validYear=v=>/^\d{4}$/.test(String(v))&&Number(v)>=1900&&Number(v)<=2100;
 function defaults(){return {overrides:{},suppressedMonths:[],manufacturer:null,design:"flat",colors:{preset:"default",colors:{}},layout:"portrait",scale:1,format:"png"}}
-function persist(){db.selected={year,mode,vehicle};db.drafts[key()]=config;try{localStorage.setItem(DB,JSON.stringify(db));return true}catch{return false}}
+function persist(){db.selected={year,mode,vehicle};db.drafts[key()]=config;try{if(localStorage.getItem(RESET_EVENT)!==resetEpoch)return false;localStorage.setItem(DB,JSON.stringify(db));return true}catch{return false}}
 function loadContext(y,m,name,save=true){
  if(config&&save)persist();year=validYear(y)?String(y):String(new Date().getFullYear());mode=modes.includes(m)?m:"ev";vehicle=String(name||"").trim().slice(0,40);
  config=Object.assign(defaults(),db.drafts[key()]||{});config.overrides=config.overrides||{};config.suppressedMonths=Array.isArray(config.suppressedMonths)?config.suppressedMonths:[];config.colors=config.colors||{preset:"default",colors:{}};month=1;importRev++;ocrBusy=false;
@@ -144,9 +144,29 @@ $("saveRecord").onclick=()=>{if(!active){monthlySave();return}db.saved[key()]=ne
 $("new").onclick=()=>{if(!active){monthlyNew();return}if(!confirm("현재 연간 정산의 직접 입력 및 사진 입력을 초기화할까요? 월간 기록은 유지됩니다."))return;config.overrides={};refreshRows();persist();selectMonth(1);render()};
 $("annualResetAll").onclick=()=>{
  if(!active)return;
- if(!confirm(year+"년 · "+(vehicle||"차량 이름 미입력")+"의 연간 정산을 전체 초기화할까요?\n\n자동으로 불러온 기록, 직접 입력, 사진 인식 기록이 이 연간 화면에서 모두 비워집니다. 원본 월간 저장 기록은 삭제하지 않으며 ‘월간 기록 불러오기’로 다시 가져올 수 있습니다."))return;
+ if(!confirm(year+"년 · "+(vehicle||"차량 이름 미입력")+"의 연간 기록을 초기화할까요?\n\n자동으로 불러온 기록, 직접 입력, 사진 인식 기록이 이 연간 화면에서 모두 비워집니다. 원본 월간 저장 기록은 삭제하지 않으며 ‘월간 기록 불러오기’로 다시 가져올 수 있습니다."))return;
  config.overrides={};config.suppressedMonths=Array.from({length:12},(_,i)=>i+1);refreshRows();persist();selectMonth(1);render();toast("연간 기록을 모두 초기화했습니다. 원본 월간 기록은 유지됩니다.")
 };
+function returnHomeAfterReset(){
+ importRev++;logoRev++;ocrBusy=false;location.hash="#home";route();window.scrollTo(0,0);location.reload();
+}
+$("completeReset").onclick=()=>{
+ if(!confirm("완전 초기화\n\n이 기기에 저장된 모든 월간·연간 정산 기록과 작성 중인 입력 내용이 삭제됩니다. 내보낸 리포트 이미지, 화면 설정 및 등록 로고는 유지됩니다.\n\n계속할까요?"))return;
+ if(!confirm("마지막 확인\n\n삭제한 월간·연간 정산 기록은 복구할 수 없습니다. 정말 완전 초기화하시겠습니까?"))return;
+ const button=$("completeReset");button.disabled=true;
+ try{
+  TouringMonthly.clearRecords();
+  localStorage.removeItem(DB);
+  db={drafts:{},saved:{},selected:null};config=undefined;rows=[];summary=null;inputDraft={};logo=null;
+  // A new reset epoch prevents stale open tabs from re-saving deleted records.
+  localStorage.setItem(RESET_EVENT,String(Date.now())+"-"+Math.random());
+  returnHomeAfterReset();
+ }catch{
+  button.disabled=false;
+  toast("완전 초기화를 완료하지 못했습니다. 일부 기록이 남아 있을 수 있으니 브라우저 저장소를 확인하고 다시 시도하세요.");
+ }
+};
+window.addEventListener("storage",e=>{if(e.key===RESET_EVENT&&e.newValue!==null&&e.newValue!==resetEpoch)returnHomeAfterReset()});
 function route(){const next=location.hash==="#annual"?"annual":location.hash==="#monthly"?"monthly":"home";if(currentRoute===next)return;currentRoute=next;active=next==="annual";const home=next==="home";
  $("homePage").hidden=!home;$("monthlyPage").hidden=next!=="monthly";$("annualPage").hidden=!active;
  $("new").hidden=home;$("saveRecord").hidden=home;$("periodSwitch").hidden=home;
