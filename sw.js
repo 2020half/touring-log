@@ -6,7 +6,7 @@ const PREFIX = "touring-log-pwa:" + scope + ":";
 const CACHE_NAME = PREFIX + BUILD_VERSION;
 const SHELL_FILES = [
   "index.html", "manifest.webmanifest", "styles.css", "pwa.js",
-  "calculator.js", "appearance.js", "fuel-data.js", "fuel-status.js",
+  "calculator.js", "appearance.js",
   "instruments.js", "report-layout.js", "annual-calculator.js", "report-data.js",
   "report-ocr.js", "app.js", "annual-report.js", "annual.js", "remote-controls.js",
   "assets/brand-assets.js", "assets/NEXONLv1Gothic-Bold.otf",
@@ -32,9 +32,8 @@ self.addEventListener("activate", event => {
     await self.clients.claim();
   })());
 });
-// Always attempt the current online version first. In particular, never pin
-// the Opinet snapshot to a PWA release: it is independently updated on Pages.
-async function networkFirst(request, key, allowFallback=true) {
+// Always attempt the current online version first and retain offline access.
+async function networkFirst(request, key) {
   let cache;
   try { cache = await caches.open(CACHE_NAME); } catch { /* browsing storage unavailable */ }
   let response;
@@ -46,7 +45,7 @@ async function networkFirst(request, key, allowFallback=true) {
     }
   } catch { /* offline or interrupted network */ }
   let cached;
-  if(allowFallback&&cache)try { cached=await cache.match(key); } catch {}
+  if(cache)try { cached=await cache.match(key); } catch {}
   if (cached) return cached;
   if (response) return response;
   return new Response("오프라인 상태입니다. 인터넷에 연결한 뒤 다시 시도하세요.", {
@@ -62,6 +61,5 @@ self.addEventListener("fetch", event => {
   const key = path === directory ? INDEX : shellByPath.get(path);
   if (!key) return;
   // Canonical cache keys allow offline loading of versioned JS/CSS URLs.
-  const manualFuel=path===new URL("fuel-data.js",scope).pathname&&url.searchParams.has("refresh");
-  event.respondWith(networkFirst(request, key, !manualFuel));
+  event.respondWith(networkFirst(request, key));
 });

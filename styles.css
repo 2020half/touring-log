@@ -37,18 +37,14 @@
 .period label{margin:0;white-space:nowrap}
 .period input{width:160px;min-height:34px;padding:6px 10px}
 #fuelCompare{border-top:1px solid var(--line);padding-top:14px;margin-top:12px}
-.price-strip,.breakdown{display:flex;justify-content:space-between;align-items:center;gap:8px;border-radius:10px;background:#f1f5f6;padding:12px 14px;font-size:calc(13px * var(--ui-font-scale,1));margin:12px 0 0}
-.price-strip small{display:block;font-size:calc(11px * var(--ui-font-scale,1));color:#56636c;margin-top:5px}
-.price-strip a{color:inherit}
-.price-strip button{font-size:calc(12px * var(--ui-font-scale,1));padding:9px 12px}
+.breakdown{display:flex;justify-content:space-between;align-items:center;gap:8px;border-radius:10px;background:#f1f5f6;padding:12px 14px;font-size:calc(13px * var(--ui-font-scale,1));margin:12px 0 0}
 .breakdown span{flex:1;text-align:center;min-width:0;font-size:calc(12px * var(--ui-font-scale,1));overflow-wrap:anywhere}
 .breakdown span+span{border-left:1px solid var(--line)}
 .breakdown b{display:block;font-size:calc(14px * var(--ui-font-scale,1));margin-top:4px}
 .breakdown span:last-child b,.cost-total{color:#216546}
 .cost-total{margin-bottom:0;font-size:calc(13px * var(--ui-font-scale,1));text-align:right;font-weight:bold}
 #expenseFields{margin-bottom:12px;align-items:end}
-[data-theme=dark] .price-strip,[data-theme=dark] .breakdown{background:#132029}
-[data-theme=dark] .price-strip small{color:#c0cfd6}
+[data-theme=dark] .breakdown{background:#132029}
 [data-theme=dark] .breakdown span:last-child b,[data-theme=dark] .cost-total{color:var(--green)}
 .colors-panel{padding:14px}
 .presetrow{margin:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
@@ -61,7 +57,7 @@
 @media(max-width:530px),(min-width:901px) and (max-width:1040px){
  .presetrow{grid-template-columns:repeat(2,minmax(0,1fr))}
  #toggleColors{grid-column:1/-1;min-height:32px}
- .price-strip,.breakdown{padding:10px 8px;gap:4px;flex-wrap:wrap}
+ .breakdown{padding:10px 8px;gap:4px;flex-wrap:wrap}
  .breakdown b{font-size:calc(12px * var(--ui-font-scale,1))}
  .period input{width:140px}
  .vehicle .panelheading{flex-wrap:wrap;gap:8px}
@@ -73,21 +69,17 @@
 #energyFields,.fields:has(#quantity),#derived{align-items:end}
 #fuelCompare:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
 #fuelCompare .fields{grid-template-columns:1fr;gap:9px}
-.price-strip{margin:0;flex-direction:column;justify-content:center;text-align:center}
-.price-strip small{line-height:1.65}
-.price-strip strong{line-height:1.6;word-break:keep-all}
-.price-strip button{width:100%}
+.opinet-link{display:flex;align-items:center;justify-content:center;align-self:center;text-align:center;text-decoration:none;min-height:42px;font-size:calc(12px * var(--ui-font-scale,1));line-height:1.4;white-space:normal;word-break:keep-all}
+.opinet-link:focus-visible{outline:2px solid #568c28;outline-offset:2px}
+.annual-opinet-link{margin-top:12px}
 @media(max-width:530px){
  #fuelCompare:not([hidden]){grid-template-columns:1fr}
  #fuelCompare .fields{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}
- .price-strip{padding:10px 12px;gap:8px}
  .field,.metric small,.panel summary{word-break:keep-all}
  .vehicle .period{gap:5px}
 }
 
 
-.price-strip small{word-break:keep-all}
-#avgDate{display:inline-block}
 @media(max-width:400px){
  .control input[type=number]{padding:8px 5px;font-size:calc(12px * var(--ui-font-scale,1));appearance:textfield}
  .control input::-webkit-inner-spin-button{appearance:none}
@@ -200,5 +192,3 @@ button.annual-table-row:hover{border-color:#a0b76e}button.annual-table-row[aria-
 .home-install .button{min-width:140px;padding:12px 20px}
 .home-install p{font-size:calc(12px * var(--ui-font-scale,1));color:#687781;margin:0;line-height:1.6;word-break:keep-all}
 [data-theme=dark] .home-install p{color:#a5b5bc}
-.price-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;flex-shrink:0}
-@media(max-width:680px){.price-actions{width:100%}.price-actions button{flex:1;min-width:0;width:auto}}

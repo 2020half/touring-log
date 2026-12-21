@@ -14,50 +14,14 @@ const drive=[["odo","총 누적 주행거리 (km)"],["distance","이번 달 주�
 function fuelKey(){return fuelPriceKey(s.fuelType)}
 function fuelName(){return s.fuelType==="lpg"?"LPG":s.fuelType==="diesel"?"경유":"휘발유"}
 function showFuel(){
- $("fuelTypeLabel").textContent=mode==="ev"?"비교 연료":"전국 평균 유가 조회";
+ $("fuelTypeLabel").textContent=mode==="ev"?"비교 연료":"유종";
  $("comparePriceField").hidden=mode!=="ev";$("gasPrice").disabled=mode!=="ev";
  $("fuelCompare").classList.toggle("ice-fuel",mode!=="ev");
  $("fuelType").value=s.fuelType;
  $("gasPrice").value=s[fuelKey()];
- updatePriceLabel();
 }
-function updatePriceLabel(){
- const hosted=location.protocol==="https:"||location.protocol==="http:";
- const {date,source,value,available,today,success}=FuelStatus.status(window.OPINET_DATA,s.fuelType,Date.now(),hosted);
- $("avgFuel").textContent=fuelName()+" 전국 평균  "+(available?unit(value,"원/L",2):"조회 불가");
- $("priceSource").hidden=!available||source!=="fazr";
- $("avgDate").textContent=available?date.replace(/(\d{4})(\d{2})(\d{2})/,"$1.$2.$3")+" 기준":"기준일 미확인";
- $("applyFuel").disabled=!available;
- $("applyFuel").textContent=mode==="ice"?"주유 단가에 적용":available&&date!==today?"표시된 가격 적용":"평균가 적용";
- $("priceUpdated").textContent=success!==null?"마지막 정상 갱신 "+FuelStatus.formatTime(success):"마지막 정상 갱신 시간 미확인";
- $("priceUpdated").hidden=!hosted&&success===null;
-}
-async function reloadFuelData(manual=false){
- if(location.protocol!=="https:"&&location.protocol!=="http:")return;
- let received=false;
- try{
-  const url=new URL("fuel-data.js",location.href);
-  if(manual)url.searchParams.set("refresh",String(Date.now()));
-  const response=await fetch(url,{cache:"no-store"});
-  if(response.ok){const next=FuelStatus.parse(await response.text());if(FuelStatus.accept(window.OPINET_DATA,next)){window.OPINET_DATA=next;received=true}}
- }catch{}
- updatePriceLabel();
- if(manual){const d=FuelStatus.status(window.OPINET_DATA,s.fuelType,Date.now(),true);toast(!received?"최신 유가를 불러오지 못했습니다.":d.available&&d.date===d.today?"오늘 날짜의 전국 평균가를 확인했습니다.":"오늘 가격이 아직 반영되지 않았습니다.")}
-}
-$("refreshFuel").hidden=!/^https?:$/.test(location.protocol);
-$("refreshFuel").onclick=async()=>{const b=$("refreshFuel");if(b.disabled)return;b.disabled=true;b.textContent="조회 중…";try{await reloadFuelData(true)}finally{b.disabled=false;b.textContent="유가 갱신"}};
-document.addEventListener("visibilitychange",()=>{if(!document.hidden){updatePriceLabel();reloadFuelData()}});
-setInterval(updatePriceLabel,60000);
-setInterval(reloadFuelData,600000);
 $("fuelType").onchange=()=>{s.fuelType=$("fuelType").value;showFuel();render()};
 $("gasPrice").oninput=()=>{s[fuelKey()]=$("gasPrice").value;render()};
-$("applyFuel").onclick=()=>{
- if($("applyFuel").disabled)return;
- const price=String(window.OPINET_DATA[s.fuelType]);
- if(mode==="ev"){s[fuelKey()]=price;showFuel()}
- else{s.manual.rate=price;$("rate").value=price;toast(fuelName()+" 전국 평균가를 주유 단가에 적용했습니다.")}
- render()
-};
 function updateOutputSettings(){
  s.reportLayout=ReportLayout.spec(s.reportLayout).id;s.reportScale=ReportLayout.level(s.reportScale);
  $("reportLayout").value=s.reportLayout;
@@ -401,7 +365,6 @@ document.documentElement.dataset.theme=storage.siteTheme==="light"?"light":"dark
 setSiteFontSize(storage.siteFontSize,false);build();setSiteTheme(storage.siteTheme);readyReportFont().then(()=>render());
 window.TouringMonthly={records:()=>Object.values(storage.records),current:()=>({...s}),readyFont:readyReportFont,async logo(id){const custom=storage.logoUploads[id],src=custom||window.TOURING_LOGOS?.[id];if(!src)return null;const key=id+"|"+src;if(!logoCache.has(key))logoCache.set(key,await imageFrom(custom?src:await makeMask(src,id)));return logoCache.get(key)},drawLogo};
 window.addEventListener("touring-monthly-shown",render);
-reloadFuelData();
 
 
 
