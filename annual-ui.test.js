@@ -19,7 +19,7 @@ assert.equal($("annualPage").hidden,false);assert.equal($("monthlyPage").hidden,
 assert.equal(document.title,"투어링 로그 | 연간 차량 유지비");assert(C.keys.indexOf("rate")<C.keys.indexOf("quantity"));
 const input=(k,value)=>{const el=$("annual-field-"+k);el.value=String(value);el.oninput()};
 $("annualMonth").value="2";$("annualMonth").onchange();$("annualInputMode").value="manual";$("annualInputMode").onchange();input("gross",50000);input("rate",250);input("distance",400);input("points",10000);assert.equal($("annual-field-quantity").value,"200");assert.equal($("annual-field-eff").value,"2");assert.equal($("annual-field-total").value,"40000");input("gross",60000);assert.equal($("annual-field-quantity").value,"240");assert.equal($("annual-field-total").value,"50000");input("total",45000);input("gross",50000);assert.equal($("annual-field-total").value,"45000");$("annual-reset-total").onclick();assert.equal($("annual-field-total").value,"40000");$("annualApplyMonth").onclick();assert.equal($("annualTotalMetric").textContent,"100000원");assert.equal($("annualMonthCount").textContent,"2 / 12개월");
-$("annualClearInput").onclick();for(const k of C.keys)assert.equal($("annual-field-"+k).value,"");assert.equal($("annualTotalMetric").textContent,"100000원");
+$("annualClearInput").onclick();for(const k of C.inputKeys)assert.equal($("annual-field-"+k).value,"");assert.equal($("annualTotalMetric").textContent,"100000원");
 $("annualMonth").value="2";$("annualMonth").onchange();assert.equal($("annual-field-quantity").value,"200");input("gross",60000);assert.equal($("annual-field-total").value,"50000");$("annualClearInput").onclick();assert.equal($("annual-field-total").value,"");$("annualInputMode").value="photo";$("annualInputMode").onchange();$("annualClearInput").onclick();assert.equal($("annual-field-gross").value,"");assert.equal($("annualTotalMetric").textContent,"100000원");
 console.log("PASS: live annual calculation, editable overrides, reset to auto, clear input in manual and photo modes without deleting applied record");
 $("saveRecord").onclick();assert.equal(Object.keys(JSON.parse(local["motorlog-annual-v1"]).saved).length,1);
@@ -36,11 +36,27 @@ console.log("PASS: annual screen routing, automatic import from monthly saves, m
 location.hash="#home";handlers.hashchange();assert.equal($("homePage").hidden,false);assert.equal($("annualPage").hidden,true);assert.equal($("annualResetAll").hidden,true);assert.equal($("saveRecord").hidden,true);
 location.hash="#annual";handlers.hashchange();assert.equal($("homePage").hidden,true);assert.equal($("annualTotalMetric").textContent,"110000원");assert.equal($("saveRecord").hidden,false);
 console.log("PASS: home entry, logo and choice routes; returning to annual preserves records");
+assert.equal((html.match(/한국석유공사 오피넷으로 연결됩니다/g)||[]).length,2);
+assert(!html.includes('id="fixedFields"')&&!html.includes('id="annualFixedFields"'));
+$("annualMonth").value="5";$("annualMonth").onchange();$("annualInputMode").value="manual";$("annualInputMode").onchange();input("gross",60000);
+$("annualAddExpense").onclick();let item=$("annualExtras").children[0];assert.equal(item.children[0].value,"기타 유지비");item.children[0].value="엔진오일 교체";item.children[0].oninput();item.children[1].value="30000";item.children[1].oninput();
+$("annualAddExpense").onclick();item=$("annualExtras").children[1];item.children[0].value="보험료 갱신";item.children[0].oninput();item.children[1].value="90000";item.children[1].oninput();item.children[3].children[0].checked=true;item.children[3].children[0].onchange();
+assert.equal($("annual-field-extraTotal").value,"30000");assert.equal($("annual-field-total").value,"90000");assert.equal($("annual-field-fixedTotal").value,"90000");
+$("annualApplyMonth").onclick();$("annualMonth").value="5";$("annualMonth").onchange();assert.equal($("annualExtras").children[0].children[0].value,"엔진오일 교체");assert.equal($("annualExtras").children[1].children[3].children[0].checked,true);
+$("annualExtras").children[0].children[2].onclick();assert.equal($("annual-field-total").value,"60000");$("annualClearInput").onclick();assert.equal($("annualExtras").children.length,0);$("annualRestoreMonth").onclick();assert.equal($("annualTotalMetric").textContent,"110000원");
+console.log("PASS: annual named expense editing, deletion, automatic subtotals, category persistence and reset");
 const drawCalls=[],ctx={setTransform(){},fillRect(){},beginPath(){},roundRect(){},fill(){},save(){},restore(){},fillText(t,x,y,max){drawCalls.push({t,x,y,max})}};
 const drawRoot={document,console,TouringMonthly:{drawLogo(){}}};drawRoot.window=drawRoot;
 vm.runInNewContext(read("appearance.js")+"\n"+read("annual-report.js"),drawRoot);
 for(const layout of ["portrait","landscape"]){const canvas={width:0,height:0,getContext:()=>ctx},row=C.fromMonthly(records[0],MotorCalc.calculate),rs=Array(12).fill(row),total=C.aggregate(rs);drawCalls.length=0;drawRoot.AnnualReport.render(canvas,{year:2026,mode:"ev",vehicle:"아이오닉 6",layout,scale:1,design:"flat",colors:{preset:"default",colors:{}}},rs,total,null,true);assert.equal(canvas.width,layout==="landscape"?4800:3000);assert.equal(canvas.height,layout==="landscape"?2700:3600);assert(drawCalls.some(x=>x.t==="12월"));assert(drawCalls.some(x=>x.t==="연 유지비 총합"));assert(drawCalls.every(x=>x.x>=0&&x.y>=0&&x.x<=(layout==="landscape"?2400:1500)&&x.y<=(layout==="landscape"?1350:1800)));}
 console.log("PASS: both annual report formats and requested high-resolution canvas sizes; all 12 months drawn within bounds");
+for(const layout of ["portrait","landscape"]){
+ const canvas={width:0,height:0,getContext:()=>ctx},expenses=Array.from({length:24},(_,i)=>({name:"사용자 항목 "+i,amount:10000+i,separate:i%2===0})),row=C.deriveInput({gross:100000,expenses},31).row,total=C.aggregate([row]),cfg={year:2026,mode:"ev",vehicle:"테스트 차량",layout,scale:1,design:"flat",colors:{preset:"default",colors:{}}};drawCalls.length=0;
+ drawRoot.AnnualReport.render(canvas,cfg,[row,...Array(11).fill(null)],total,null,true);
+ for(const e of expenses)assert(drawCalls.some(x=>x.t===e.name),"named annual item missing: "+e.name);
+ const d=drawRoot.AnnualReport.dimensions(cfg,total);assert.equal(canvas.height,d.height);assert(canvas.height>(layout==="landscape"?2700:3600));assert(drawCalls.every(x=>x.y<=d.logicalHeight));
+}
+console.log("PASS: annual report renders each named expense, expands image height for long lists");
 const appSource=read("app.js"),fontSource=appSource.slice(appSource.indexOf("async function readyReportFont()"),appSource.indexOf('$("imageFormat").value='));
 (async()=>{
  let requested;

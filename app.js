@@ -1,5 +1,5 @@
 "use strict";
-const $=id=>document.getElementById(id), {blank,calculate,normalizeCharging,fuelPriceKey}=MotorCalc;
+const $=id=>document.getElementById(id), {blank,calculate,normalizeCharging,normalizeExpenses,drawExpenseRows,fuelPriceKey}=MotorCalc;
 const fmt=(v,p=0)=>v==null||!Number.isFinite(v)?"—":v.toLocaleString("ko-KR",{maximumFractionDigits:p});
 const unit=(v,u,p=0)=>v==null?"—":fmt(v,p)+u;
 const money=v=>unit(v,"원");
@@ -49,9 +49,9 @@ function field(parent,key,label,placeholder="",manual=false,step="any"){
  $(parent).append(wrap)
 }
 function build(){
- s=normalizeCharging(s);
+ s=normalizeExpenses(normalizeCharging(s));
  const ev=mode==="ev", q=ev?"kWh":"L", e=ev?"충전":"주유", eff=ev?"전비":"연비";
- for(const id of ["driveFields","energyFields","energyCalc","expenseFields","fixedFields","derived"])$(id).replaceChildren();
+ for(const id of ["driveFields","energyFields","energyCalc","expenseFields","derived"])$(id).replaceChildren();
  document.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===mode));
  $("netBasis").hidden=ev;$("net").disabled=ev;
  $("energyHeading").textContent=e+" 기록";$("energyUnit").textContent=q;$("effMetricLabel").textContent="평균 "+eff;
@@ -66,8 +66,7 @@ function build(){
  field("energyFields","fee",e+"비 (원)");if(ev)field("energyFields","range","남은 주행가능 거리 (km)");
  field("energyCalc","quantity","총 "+e+"량 ("+q+")","자동 계산",true);field("energyCalc","rate","평균 "+e+" 단가 (원/"+q+")","자동 계산",true);
 
- field("expenseFields","toll","하이패스 / 통행료 (원)");field("expenseFields","points","사용한 포인트 또는 할인 금액 (원)");field("fixedFields","installment","차량 할부금 (원)");field("fixedFields","insurance","자동차 보험료 (원)");
- field("fixedFields","carTax","자동차세 (원)");field("fixedFields","fine","과태료 (원)");
+ field("expenseFields","toll","하이패스 / 통행료 (원)");field("expenseFields","points","사용한 포인트 또는 할인 금액 (원)");
  const defs=[["days","해당 월 일수"],["avg","하루 평균 주행거리 (km)"],["delta","전월 대비 (km)"],["eff","평균 "+eff+" (km/"+q+")"]];
  if(ev)defs.push(["rangeEff","남은 거리 반영 전비 (km/kWh)"],["gasEq","전비를 연비로 환산 시 (km/L)"],["gasRange","남은 거리 반영 환산 연비 (km/L)"]);
  defs.push(["total","유지비 총합 (원)"]);for(const [k,l] of defs)field("derived",k,l,"자동 계산",true);
@@ -75,14 +74,7 @@ function build(){
  $("vehicle").placeholder=ev?"예: 아이오닉 6":"예: 아반떼";
  drawExpenses();drawHistory();buildColors();loadManufacturer();render()
 }
-function drawExpenses(){drawRows("extras","기타 유지비","엔진 오일 등");drawRows("otherCosts","추가 비용","주차장 임대료 등")}
-function drawRows(key,label,example){const root=$(key);root.replaceChildren();s[key].forEach((ex,i)=>{
- const row=document.createElement("div");row.className="expense";const name=document.createElement("input"),amount=document.createElement("input"),del=document.createElement("button");
- name.placeholder="항목 이름 (예: "+example+")";name.setAttribute("aria-label",label+" 항목 이름");name.maxLength=40;name.value=ex.name;
- amount.type="number";amount.min=0;amount.step="any";amount.placeholder="금액 (원)";amount.setAttribute("aria-label",label+" 금액");amount.value=ex.amount;
- name.oninput=()=>{ex.name=name.value;render()};amount.oninput=()=>{ex.amount=amount.value;render()};
- del.type="button";del.className="remove";del.textContent="×";del.setAttribute("aria-label",label+" 삭제");del.onclick=()=>{s[key].splice(i,1);drawExpenses();render()};row.append(name,amount,del);root.append(row)
-})}
+function drawExpenses(){drawExpenseRows(document,$("extras"),s.extras,render,i=>{s.extras.splice(i,1);drawExpenses();render()})}
 function clearPhoto(){photoRev++;photo=null;$("photo").value=""}
 function render(){
 
@@ -107,8 +99,7 @@ function render(){
 }
 for(const k of ["month","vehicle","vehicleSpec","deliveryDate","manufacturer","avgBasis","net"])$(k).addEventListener("input",()=>{if(k==="net"&&mode==="ev")return;s[k]=$(k).value;if(k==="manufacturer")loadManufacturer();render()});
 document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>{if(b.dataset.mode===mode)return;persist();mode=b.dataset.mode;s=Object.assign(blank(mode),storage.drafts[mode]||{});clearPhoto();build()});
-$("addCost").onclick=()=>{s.otherCosts.push({name:"",amount:""});drawExpenses();render();$("otherCosts").lastElementChild.firstElementChild.focus()};
-$("addExpense").onclick=()=>{s.extras.push({name:"",amount:""});drawExpenses();render()};
+$("addExpense").onclick=()=>{s.extras.push({name:"기타 유지비",amount:"",separate:false});drawExpenses();render()};
 $("resetCalc").onclick=()=>{const keep={};for(const k of ["quantity","rate"])if(has(s.manual,k))keep[k]=s.manual[k];s.manual=keep;build();toast("자동 계산값을 복원했습니다.")};
 $("example").onclick=()=>{if(!confirm("현재 입력값을 예시 데이터로 바꿀까요?"))return;clearPhoto();s=Object.assign(blank(mode),{month:"2026-12",vehicle:mode==="ev"?"아이오닉 6":"코나",manufacturer:"hyundai",reportColors:s.reportColors,design:s.design,reportLayout:s.reportLayout,reportScale:s.reportScale,odo:"43000",distance:"1100",prevDistance:"1400",idle:"1",fee:mode==="ev"?"51392":"130000",range:"291",gasPrice:"1832",toll:"21411",points:"10000",extras:[{name:"타이어 교체",amount:"25000"}],manual:{rate:mode==="ev"?"295":"1800"}});build();toast("12월 예시를 불러왔습니다.")};
 $("new").onclick=()=>{if(!confirm("현재 작성 중인 정산을 초기화할까요? 저장한 정산은 유지됩니다."))return;s={...blank(mode),reportColors:s.reportColors,design:s.design,reportLayout:s.reportLayout,reportScale:s.reportScale};clearPhoto();build()};
@@ -218,7 +209,7 @@ $("logoUpload").onchange=async()=>{const file=$("logoUpload").files[0],b=selecte
 $("removeLogo").onclick=()=>{const b=selectedBrand();if(!b)return;delete storage.logoUploads[b[0]];persist();loadManufacturer();render()};
 const canvas=$("report"),ctx=canvas.getContext("2d");
 function paint(v){
- const extraRows=v.extras.filter(x=>x.amount>0),hasFixed=v.fixedTotal!==null,detail=Boolean(s.vehicleSpec||s.deliveryDate),topAdd=detail?68:0,extraHeight=Math.max(0,Math.ceil((extraRows.length+2)/3)-2)*48,fixedHeight=hasFixed?128+Math.ceil(v.fixedRows.length/2)*44:0;
+ const extraRows=v.extras,hasFixed=v.fixedTotal!==null,detail=Boolean(s.vehicleSpec||s.deliveryDate),topAdd=detail?68:0,extraHeight=Math.max(0,Math.ceil((extraRows.length+2)/3)-2)*48,fixedHeight=hasFixed?128+Math.ceil(v.fixedRows.length/2)*44:0;
  const landscape=s.reportLayout==="landscape", W=landscape?1920:1200;
  const e=v.ev?"충전":"주유";
  const entries=[["paid",e+" 실결제",money(v.paid)],["toll","통행료",money(v.toll)],...extraRows.map(x=>["extra",x.name,money(x.amount)])];

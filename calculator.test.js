@@ -53,3 +53,18 @@ const legacyIce={...legacy,mode:"ice"};assert.strictEqual(normalizeCharging(lega
 console.log("PASS: EV legacy fee migration, idempotence, blank/zero fees, ICE preserved");
 console.log("PASS: equivalent net and gross, fuel selection, fixed costs");
 console.log("PASS: missing values accepted, invalid values checked, manual efficiency preserved");
+
+const {normalizeExpenses}=require("./calculator");
+const oldCosts={...blank("ice"),fee:"10000",extras:[{name:"엔진오일 교체",amount:"30000"}],insurance:"90000",carTax:"0",otherCosts:[{name:"차량 할부",amount:"120000"}]};
+const upgraded=normalizeExpenses(oldCosts);
+assert.deepStrictEqual(normalizeExpenses(upgraded),upgraded);
+assert.equal(oldCosts.insurance,"90000","original saved record must not be mutated");
+assert.equal(calculate(upgraded).total,40000);
+assert.equal(calculate(upgraded).grandTotal,250000);
+assert.deepStrictEqual(calculate(upgraded).fixedRows,[["보험료",90000],["자동차세",0],["차량 할부",120000]]);
+for(const mode of ["ev","ice"]){
+ const custom=calculate({...blank(mode),fee:"10000",extras:[{name:"",amount:"1000"},{name:"엔진오일 교체",amount:"30000"},{name:"보험료(갱신)",amount:"90000",separate:true}]});
+ assert.equal(custom.total,41000);assert.equal(custom.grandTotal,131000);
+ assert.deepStrictEqual(custom.expenses.map(e=>e.name),["기타 유지비","엔진오일 교체","보험료(갱신)"]);
+}
+console.log("PASS: unified custom items, cost categories, zero-value items and non-destructive legacy migration");

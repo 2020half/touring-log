@@ -33,7 +33,11 @@ function parse(text,filename="",geometry=[]){
  for(const line of lines){const m=/미운행(\d+)일(?:\/(\d+)일)?/.exec(line);if(m){row.idle=Number(m[1]);if(m[2])row.days=Number(m[2]);break}}
  const all=lines.join("\n"),date=all.match(/(20\d{2})년(0?[1-9]|1[0-2])월/)||String(filename).match(/(20\d{2})[-_.](0?[1-9]|1[0-2])(?:\D|$)/);
  if(row.grandTotal!=null&&row.total!=null&&row.grandTotal>=row.total)row.fixedTotal=row.grandTotal-row.total;delete row.grandTotal;
- if(row.extraTotal==null&&row.total!=null&&row.paid!=null&&row.toll!=null&&row.total>=row.paid+row.toll)row.extraTotal=row.total-row.paid-row.toll;
+ // A familiar name can now belong to either category. Do not infer separate
+ // expenses from a name alone if their separate subtotal cannot be verified.
+ const fixedKeys=["installment","insurance","carTax","fine"],named=fixedKeys.reduce((sum,k)=>sum+(row[k]??0),0);
+ if(row.fixedTotal==null||named>row.fixedTotal)for(const k of fixedKeys)delete row[k];
+ if(row.total!=null&&row.paid!=null&&row.toll!=null&&row.total>=row.paid+row.toll&&!/유지비총합[·:：]?수정값/.test(all))row.extraTotal=row.total-row.paid-row.toll;
  if(row.points==null&&row.gross!=null&&row.paid!=null&&row.gross>=row.paid)row.points=row.gross-row.paid;
  const mode=/내연\/?HEV/i.test(all)?"ice":/\bEV\b/i.test(all)||/km\/kWh/i.test(all)?"ev":null;
  return {month:date?date[1]+"-"+date[2].padStart(2,"0"):null,mode,row,recognized:Object.keys(row).length};

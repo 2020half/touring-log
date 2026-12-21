@@ -27,28 +27,30 @@ function vehicleOptions(){
  const custom=document.createElement("option");custom.value="__new__";custom.textContent="+ 직접 입력";select.append(custom);select.value=vehicle;
 }
 const labels={distance:"이번 달 주행거리 (km)",odo:"누적 주행거리 (km)",days:"해당 월 일수",idle:"미운행 일수",gross:"차감 전 에너지 비용 (원)",quantity:"총 구매량",rate:"평균 단가",eff:"평균 효율",points:"포인트·할인 (원)",paid:"실결제액 (원)",toll:"하이패스 / 통행료 (원)",extraTotal:"기타 유지비 합계 (원)",total:"월 유지비 총합 (원)",installment:"할부금 (원)",insurance:"보험료 (원)",carTax:"자동차세 (원)",fine:"과태료 (원)",otherFixed:"기타 추가 비용 (원)",fixedTotal:"추가 비용 합계 (원)"};
-const fixedKeys=["installment","insurance","carTax","fine","otherFixed","fixedTotal"];
 function fieldLabel(k){const ev=mode==="ev",q=ev?"kWh":"L",e=ev?"충전":"주유";return {gross:e+"비 · 차감 전 (원)",quantity:"총 "+e+"량 ("+q+")",rate:"평균 단가 (원/"+q+")",eff:"평균 "+(ev?"전비":"연비")+" (km/"+q+")"}[k]||labels[k]}
 function createFields(){
- for(const id of ["annualInputFields","annualFixedFields"])$(id).replaceChildren();
- for(const k of C.keys){
+ $("annualInputFields").replaceChildren();$("annualCostFields").replaceChildren();
+ for(const k of C.inputKeys){
   const l=document.createElement("label");l.id="annual-label-"+k;l.className="field";const title=document.createElement("span");title.textContent=fieldLabel(k);l.append(title);
   const input=document.createElement("input");input.id="annual-field-"+k;input.type="number";input.min="0";input.step=["days","idle"].includes(k)?"1":"any";input.inputMode="decimal";input.placeholder="미입력";
+  if(k==="extraTotal"){input.readOnly=true;input.placeholder="자동 계산"}
   input.oninput=()=>{inputDraft[k]=input.value===""?null:input.value;syncInputFields(k)};input.onblur=()=>syncInputFields();
   if(C.derivedKeys.includes(k)){const control=document.createElement("div"),reset=document.createElement("button"),tag=document.createElement("small");control.className="control";reset.id="annual-reset-"+k;reset.type="button";reset.className="reset";reset.textContent="↺";reset.title="자동 계산 복원";reset.setAttribute("aria-label",fieldLabel(k)+" 자동 계산 복원");reset.onclick=()=>{inputDraft[k]=null;syncInputFields()};tag.id="annual-tag-"+k;control.append(input,reset);l.append(control,tag)}else l.append(input);
-  $(fixedKeys.includes(k)?"annualFixedFields":"annualInputFields").append(l)
+  $(["extraTotal","total","fixedTotal"].includes(k)?"annualCostFields":"annualInputFields").append(l)
  }
 }
 function inputResult(){return C.deriveInput(inputDraft,new Date(Number(year),month,0).getDate())}
 function syncInputFields(editing=null){
  const {row,raw,errors}=inputResult();
- for(const k of C.keys){const el=$("annual-field-"+k),manual=inputDraft[k]!==null&&inputDraft[k]!==undefined&&inputDraft[k]!=="",automatic=!manual&&row[k]!==null;
+ for(const k of C.inputKeys){const el=$("annual-field-"+k),manual=k!=="extraTotal"&&inputDraft[k]!==null&&inputDraft[k]!==undefined&&inputDraft[k]!=="",automatic=!manual&&row[k]!==null;
   if(k!==editing){el.value=manual?String(inputDraft[k]):automatic?String(Number(row[k].toFixed(["days","idle","gross","paid","points","total","fixedTotal"].includes(k)?0:2))):""}
   if(C.derivedKeys.includes(k)){$("annual-tag-"+k).textContent=manual?"직접 입력":automatic?"자동 계산":"계산값 없음";$("annual-reset-"+k).disabled=!manual;$("annual-label-"+k).className="field"+(manual?" manual":"")}
  }
  $("annualCalcStatus").textContent=errors.join(" · ");
+ $("annualCostTotal").textContent=row.fixedTotal===null?"":"추가 비용 "+money(row.fixedTotal)+"  ·  차량 총비용 "+money((row.total??0)+row.fixedTotal);
 }
-function fill(row){inputDraft=Object.fromEntries(C.keys.map(k=>[k,row?.[k]??null]));syncInputFields()}
+function drawExpenses(){MotorCalc.drawExpenseRows(document,$("annualExtras"),inputDraft.expenses,()=>{inputDraft.extraTotal=null;syncInputFields()},i=>{inputDraft.expenses.splice(i,1);inputDraft.extraTotal=null;drawExpenses();syncInputFields()})}
+function fill(row){inputDraft=Object.fromEntries(C.inputKeys.map(k=>[k,row?.[k]??null]));inputDraft.expenses=C.expenseInput(row);drawExpenses();syncInputFields()}
 function inputsFor(existing,over){
  if(over?.inputs)return over.inputs;
  if(over?.row)return over.row;
@@ -58,7 +60,7 @@ function inputsFor(existing,over){
  return input;
 }
 function readFields(){
- for(const k of C.keys){const el=$("annual-field-"+k);if(!el.checkValidity())throw Error(fieldLabel(k)+" 값을 확인하세요.")}
+ for(const k of C.inputKeys){const el=$("annual-field-"+k);if(!el.checkValidity())throw Error(fieldLabel(k)+" 값을 확인하세요.")}
  const result=inputResult();if(result.errors.length)throw Error(result.errors[0]);return result;
 }
 function notice(text){$("annualOcrStatus").textContent=text}
@@ -81,7 +83,7 @@ function drawSums(){
  const list=$("annualSums");list.replaceChildren();const stats=[["누적 주행거리",unit(v.odo,"km",1)],["하루 평균 주행거리",unit(v.avg,"km",1)],["미운행 일수",unit(v.idle,"일")],["월평균 유지비",money(v.meanMonth)],["차감 전 "+e+"비",money(v.gross)],["총 "+e+"량",unit(v.quantity,q,2)],["평균 단가",unit(v.rate,"원/"+q,2)],["포인트·할인",money(v.points)],[e+" 실결제",money(v.paid)],["통행료",money(v.toll)],["기타 유지비",money(v.extraTotal)],["추가 비용 합계",money(v.fixedTotal)],["유지비 포함 차량 총비용",money(v.grandTotal)]];
  for(const [label,value] of stats){const row=document.createElement("div"),a=document.createElement("span"),b=document.createElement("strong");a.textContent=label;b.textContent=value;row.append(a,b);list.append(row)}
 }
-function outputSettings(){const f=R.formats[config.layout]||R.formats.portrait;$("annualScale").replaceChildren();f.sizes.forEach(([w,h],i)=>{const o=document.createElement("option");o.value=String(i);o.textContent=w+" × "+h+" px";$("annualScale").append(o)});if(!f.sizes[config.scale])config.scale=1;$("annualScale").value=String(config.scale);const [w,h]=f.sizes[config.scale];$("annualResolution").textContent="리포트 "+w+" × "+h+" px"}
+function outputSettings(){const f=R.formats[config.layout]||R.formats.portrait;const size=i=>R.dimensions&&summary?R.dimensions({...config,scale:i},summary):{width:f.sizes[i][0],height:f.sizes[i][1]};$("annualScale").replaceChildren();f.sizes.forEach((_,i)=>{const o=document.createElement("option"),{width,height}=size(i);o.value=String(i);o.textContent=width+" × "+height+" px";$("annualScale").append(o)});if(!f.sizes[config.scale])config.scale=1;$("annualScale").value=String(config.scale);const {width,height}=size(config.scale);$("annualResolution").textContent="리포트 "+width+" × "+height+" px"}
 function paint(){if(!active)return;R.render($("annualReport"),{...config,year,mode,vehicle},rows.map(x=>x?.row||null),summary,logo);outputSettings()}
 function render(){if(!active)return;drawSums();renderTable();paint();$("annualStatus").textContent=summary.count<12?"미입력 월은 —로 표시되며 입력된 달만 합산합니다.":"12개월의 기록이 등록되었습니다."}
 function loadLogo(){const rev=++logoRev;logo=null;paint();if(config.manufacturer)TouringMonthly.logo(config.manufacturer).then(img=>{if(rev===logoRev){logo=img;paint()}}).catch(()=>{})}
@@ -103,7 +105,8 @@ $("annualVehicle").onchange=()=>loadContext(year,mode,$("annualVehicle").value);
 document.querySelectorAll("[data-annual-mode]").forEach(b=>b.onclick=()=>{if(b.dataset.annualMode!==mode){const m=b.dataset.annualMode,first=records().find(r=>r.mode===m&&r.month?.startsWith(year+"-"));loadContext(year,m,first?.vehicle||"")}});
 $("annualManufacturer").onchange=()=>{config.manufacturer=$("annualManufacturer").value;persist();loadLogo()};
 $("annualMonth").onchange=()=>selectMonth($("annualMonth").value);$("annualInputMode").onchange=()=>{importRev++;ocrBusy=false;$("annualImportPhoto").disabled=false;$("annualApplyMonth").disabled=false;method=$("annualInputMode").value;showMethod(true)};
-$("annualApplyMonth").onclick=()=>{try{const {row,raw}=readFields();if(!Object.values(raw).some(x=>x!==null)){toast("최소 한 개 항목을 입력하세요.");return}config.overrides[month]={row,inputs:raw,source:method==="photo"?"photo":"manual"};refreshRows();persist();render();toast(month+"월 정산을 적용했습니다.")}catch(e){toast(e.message)}};
+$("annualAddExpense").onclick=()=>{inputDraft.expenses.push({name:"기타 유지비",amount:"",separate:false});drawExpenses();syncInputFields()};
+$("annualApplyMonth").onclick=()=>{try{const {row,raw}=readFields();if(!C.hasInput(raw)){toast("최소 한 개 항목을 입력하세요.");return}config.overrides[month]={row,inputs:raw,source:method==="photo"?"photo":"manual"};refreshRows();persist();render();toast(month+"월 정산을 적용했습니다.")}catch(e){toast(e.message)}};
 $("annualClearInput").onclick=()=>{importRev++;ocrBusy=false;$("annualImportPhoto").disabled=false;$("annualImportPhoto").value="";$("annualApplyMonth").disabled=false;$("annualOcrText").textContent="";$("annualOcrDetails").hidden=true;notice("입력 내용을 초기화했습니다. 다시 사진을 등록할 수 있습니다.");fill({});toast("선택한 달의 입력칸을 비웠습니다. 이미 적용한 월별 기록은 유지됩니다.")};
 $("annualRestoreMonth").onclick=restoreMonth;
 $("annualRefresh").onclick=()=>{config.suppressedMonths=[];refreshRows();persist();vehicleOptions();selectMonth(month);render();toast("저장된 월간 기록을 불러왔습니다.")};
@@ -119,7 +122,9 @@ $("annualImportPhoto").onchange=async()=>{
   if(nextYear!==year||nextMode!==mode||nextVehicle!==vehicle){if(!confirm("사진에서 확인된 차량 또는 정산 연도가 다릅니다. 해당 차량·연도로 전환할까요?")){notice("사진 적용을 취소했습니다.");return}loadContext(nextYear,nextMode,nextVehicle)}
   if(date)month=Number(date[2]);method="photo";$("annualMonth").value=String(month);$("annualInputMode").value=method;showMethod(false);
   if(exact&&result.manufacturer&&!config.manufacturer){config.manufacturer=result.manufacturer;$("annualManufacturer").value=config.manufacturer;loadLogo()}
-  fill(result.row);renderTable();
+  const photoInput={...result.row},costs=C.expenseInput(photoInput);
+  if(photoInput.fixedTotal!=null&&costs.filter(e=>e.separate).reduce((sum,e)=>sum+(C.number(e.amount)??0),0)===photoInput.fixedTotal){photoInput.expenses=costs;photoInput.fixedTotal=null}
+  fill(photoInput);renderTable();
   if(!exact){$("annualOcrText").textContent=result.text||"";$("annualOcrDetails").hidden=false}
   notice((exact?"리포트의 내장 정산 데이터를 정확히 불러왔습니다.":"문자 인식 완료 · "+result.recognized+"개 항목 확인. 인식 오류 또는 누락이 있을 수 있습니다.")+" "+month+"월 값을 확인한 뒤 ‘이 달 기록 적용’을 누르세요.");
  }catch(e){if(rev===importRev)notice("사진 인식 실패: "+e.message+" 직접 입력 방식은 계속 사용할 수 있습니다.")}

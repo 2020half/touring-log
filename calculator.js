@@ -11,8 +11,32 @@ function normalizeCharging(s){
  const fee=n(s.fee),points=n(s.points)??0;
  return {...s,fee:fee!==null&&Number.isFinite(fee)&&Number.isFinite(points)?String(fee+points):s.fee,net:"gross"};
 }
+// Migrate the old separate-cost fields into the same editable list, without changing their category.
+function normalizeExpenses(s){
+ const extras=(s.extras||[]).map(e=>({...e,separate:!!e.separate}));
+ for(const [key,name] of [["installment","할부금"],["insurance","보험료"],["carTax","자동차세"],["fine","과태료"]]){
+  if(n(s[key])!==null)extras.push({name,amount:s[key],separate:true});
+ }
+ for(const e of s.otherCosts||[])extras.push({...e,separate:true});
+ const out={...s,extras};
+ for(const k of ["installment","insurance","carTax","fine","otherCosts"])delete out[k];
+ return out;
+}
+// Shared monthly / annual editor. A checked row is excluded from maintenance but included in vehicle costs.
+function drawExpenseRows(document,root,list,change,remove){
+ root.replaceChildren();
+ list.forEach((ex,i)=>{
+  const row=document.createElement("div"),name=document.createElement("input"),amount=document.createElement("input"),del=document.createElement("button"),label=document.createElement("label"),check=document.createElement("input"),caption=document.createElement("span");
+  row.className="expense";name.placeholder="기타 유지비 (이름 수정 가능)";name.maxLength=40;name.value=ex.name??"";name.setAttribute("aria-label","기타 유지비 항목 이름");
+  amount.type="number";amount.min="0";amount.step="any";amount.inputMode="decimal";amount.placeholder="금액 (원)";amount.value=ex.amount??"";amount.setAttribute("aria-label","기타 유지비 금액");
+  name.oninput=()=>{ex.name=name.value;change()};amount.oninput=()=>{ex.amount=amount.value;change()};
+  del.type="button";del.className="remove";del.textContent="×";del.setAttribute("aria-label","기타 유지비 삭제");del.onclick=()=>remove(i);
+  label.className="expense-category";check.type="checkbox";check.checked=!!ex.separate;check.onchange=()=>{ex.separate=check.checked;change()};caption.textContent="별도 비용 (유지비 총합 제외)";label.append(check,caption);
+  row.append(name,amount,del,label);root.append(row)
+ });
+}
 function calculate(s){
- s=normalizeCharging(s);
+ s=normalizeExpenses(normalizeCharging(s));
  const ev=s.mode==="ev", errors=[], notes=[], auto={}, result={};
  function read(key,{integer=false,negative=false}={}){
   const v=n(s[key]);if(v!==null&&(!Number.isFinite(v)||(!negative&&v<0)||(integer&&!Number.isInteger(v)))){errors.push("입력값을 확인하세요: "+key);return null}return v
@@ -49,15 +73,12 @@ function calculate(s){
   gasEq=override("gasEq",eff!==null&&gasPrice!==null&&rate>0?eff*gasPrice/rate:null);
   gasRange=override("gasRange",rangeEff!==null&&gasPrice!==null&&rate>0?rangeEff*gasPrice/rate:null);
  }
- const extras=(s.extras||[]).map(e=>({name:String(e.name||"").trim()||"기타 유지비",amount:n(e.amount)??0}));
- if(extras.some(e=>!Number.isFinite(e.amount)||e.amount<0))errors.push("기타 유지비 금액을 확인하세요.");
+ const expenses=s.extras.filter(e=>n(e.amount)!==null).map(e=>({name:String(e.name||"").trim()||"기타 유지비",amount:n(e.amount),separate:!!e.separate}));
+ if(expenses.some(e=>!Number.isFinite(e.amount)||e.amount<0))errors.push("기타 유지비 금액을 확인하세요.");
+ const extras=expenses.filter(e=>!e.separate);
  const extraTotal=extras.reduce((sum,e)=>sum+(Number.isFinite(e.amount)?e.amount:0),0);
  const total=override("total",paid!==null||toll>0||extraTotal>0?(paid??0)+toll+extraTotal:null);
- const installment=read("installment"),insurance=read("insurance");
- const fixedRows=[["할부금",installment],["보험료",insurance],["자동차세",read("carTax")],["과태료",read("fine")],
-   ...(s.otherCosts||[]).map(e=>[String(e.name||"").trim()||"추가 비용",n(e.amount)])]
-   .filter(([,amount])=>amount!==null);
- if(fixedRows.some(([,amount])=>!Number.isFinite(amount)||amount<0))errors.push("추가 비용 금액을 확인하세요.");
+ const fixedRows=expenses.filter(e=>e.separate).map(e=>[e.name,e.amount]);
  const fixedTotal=fixedRows.length?fixedRows.reduce((sum,[,amount])=>sum+amount,0):null;
  const grandTotal=fixedTotal===null?null:(total??0)+fixedTotal;
  if(fee===null&&(total!==null||fixedTotal!==null))notes.push("충전·주유비를 제외한 입력 금액만 합산했습니다.");
@@ -65,9 +86,9 @@ function calculate(s){
  
  
  
- return {ev,odo,distance,prevDistance,idle,days,avg,delta,fee,points,toll,gross,paid,quantity,rate,eff,range,gasPrice,rangeEff,gasEq,gasRange,extras,extraTotal,total,installment,insurance,fixedRows,fixedTotal,grandTotal,perKm:div(total,distance),auto,result,errors,notes,estimated}
+ return {ev,odo,distance,prevDistance,idle,days,avg,delta,fee,points,toll,gross,paid,quantity,rate,eff,range,gasPrice,rangeEff,gasEq,gasRange,expenses,extras,extraTotal,total,fixedRows,fixedTotal,grandTotal,perKm:div(total,distance),auto,result,errors,notes,estimated}
 }
-const api={blank,calculate,normalizeCharging,fuelPriceKey};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.MotorCalc=api;
+const api={blank,calculate,normalizeCharging,normalizeExpenses,drawExpenseRows,fuelPriceKey};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.MotorCalc=api;
 })(typeof window!=="undefined"?window:globalThis);
 
 

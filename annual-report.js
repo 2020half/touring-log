@@ -4,10 +4,21 @@ const formats={portrait:{w:1500,h:1800,sizes:[[2400,2880],[3000,3600],[4000,4800
 const format=(x,p=0)=>x===null||x===undefined||!Number.isFinite(x)?"—":x.toLocaleString("ko-KR",{maximumFractionDigits:p});
 const unit=(x,u,p=0)=>x==null?"—":format(x,p)+u;
 const money=x=>unit(x,"원");
+function expenseLayout(config,v){
+ const wide=config.layout==="landscape",cols=wide?2:3,base=wide?220:185,items=v.expenses||[];
+ const groups=[[false,"유지비에 포함"],[true,"별도 비용"]].map(([separate,label])=>({label,items:items.filter(e=>e.separate===separate)})).filter(g=>g.items.length);
+ const content=groups.reduce((h,g)=>h+38+Math.ceil(g.items.length/cols)*35,0);
+ return {groups,cols,height:Math.max(base,content+96),extra:Math.max(0,content+96-base)};
+}
+function dimensions(config,v,output=true){
+ const f=formats[config.layout]||formats.portrait,logicalHeight=f.h+expenseLayout(config,v).extra;
+ const [width,baseHeight]=output?f.sizes[config.scale]||f.sizes[1]:[Math.round(f.w*.8),Math.round(f.h*.8)];
+ return {width,height:Math.round(baseHeight*logicalHeight/f.h),logicalHeight};
+}
 function render(canvas,config,rows,v,logo,output=false){
- const f=formats[config.layout]||formats.portrait,wide=config.layout==="landscape",[width,height]=output?f.sizes[config.scale]||f.sizes[1]:[Math.round(f.w*.8),Math.round(f.h*.8)];
+ const f=formats[config.layout]||formats.portrait,wide=config.layout==="landscape",{width,height,logicalHeight}=dimensions(config,v,output),expense=expenseLayout(config,v);
  if(canvas.width!==width)canvas.width=width;if(canvas.height!==height)canvas.height=height;
- const c=canvas.getContext("2d"),W=f.w,H=f.h,p=reportPalette(config.colors),q=config.mode==="ev"?"kWh":"L",energy=config.mode==="ev"?"충전":"주유",eff=config.mode==="ev"?"전비":"연비";
+ const c=canvas.getContext("2d"),W=f.w,H=logicalHeight,p=reportPalette(config.colors),q=config.mode==="ev"?"kWh":"L",energy=config.mode==="ev"?"충전":"주유",eff=config.mode==="ev"?"전비":"연비";
  c.setTransform(width/W,0,0,height/H,0,0);c.fillStyle=p.bg;c.fillRect(0,0,W,H);
  function txt(t,x,y,size=24,color=p.text,align="left",max=1000){c.textBaseline="alphabetic";c.textAlign=align;c.fillStyle=color;c.font="700 "+size+"px Nexon, Malgun Gothic, sans-serif";c.fillText(String(t),x,y,max)}
  const dash=config.design==="skeuo"?dashboard(c,p,txt):null;dash?.skin(H,W);
@@ -47,14 +58,18 @@ function render(canvas,config,rows,v,logo,output=false){
   line(x,start+rowH*13,w);return start+rowH*13;
  }
  function fixed(x,y,w){
-  box(x,y,w,wide?220:185,p.totalBg,20);const label=p.totalLabel,value=p.totalValue;
-  const items=[["할부금",v.installment],["보험료",v.insurance],["자동차세",v.carTax],["과태료",v.fine],["기타 추가 비용",v.otherFixed]];
-  const cols=wide?2:3,cell=(w-56)/cols;
-  items.forEach(([name,a],i)=>{const xx=x+28+(i%cols)*cell,yy=y+35+Math.floor(i/cols)*34;txt(name,xx,yy,21,label,"left",cell*.48);txt(money(a),xx+cell-12,yy,23,value,"right",cell*.50-8)});
-  const yy=y+(wide?180:151);txt("유지비 포함 차량 총비용",x+28,yy,27,label,"left",w*.48);txt(money(v.grandTotal),x+w-28,yy,49,value,"right",w*.47);
+  box(x,y,w,expense.height,p.totalBg,20);const label=p.totalLabel,value=p.totalValue,cols=expense.cols,cell=(w-56)/cols;
+  let yy=y+35;
+  for(const g of expense.groups){
+   txt(g.label,x+28,yy,23,label);yy+=34;
+   g.items.forEach(({name,amount},i)=>{const xx=x+28+(i%cols)*cell,by=yy+Math.floor(i/cols)*35;txt(name,xx,by,21,label,"left",cell*.48);txt(money(amount),xx+cell-12,by,23,value,"right",cell*.50-8)});
+   yy+=Math.ceil(g.items.length/cols)*35+4;
+  }
+  const end=y+expense.height-34;
+  txt("유지비 포함 차량 총비용",x+28,end,27,label,"left",w*.48);txt(money(v.grandTotal),x+w-28,end,49,value,"right",w*.47);
  }
- if(wide){const tw=full*.61,right=M+tw+40,rw=R-right;table(M,415,tw);const y=details(right,415,rw);fixed(right,y+22,rw);txt("월평균 유지비  "+money(v.meanMonth),right,1100,27,p.accent,"left",rw);txt("입력된 월만 합산 · 미입력은 —",M,H-38,21,p.muted)}
- else{details(M,579,full);table(M,838,full);fixed(M,1480,full);txt("월평균 유지비  "+money(v.meanMonth),M,1711,26,p.accent);txt("입력된 월만 합산 · 미입력은 —",R,1711,22,p.muted,"right");}
+ if(wide){const tw=full*.61,right=M+tw+40,rw=R-right;table(M,415,tw);const y=details(right,415,rw);fixed(right,y+22,rw);txt("월평균 유지비  "+money(v.meanMonth),right,1100+expense.extra,27,p.accent,"left",rw);txt("입력된 월만 합산 · 미입력은 —",M,H-38,21,p.muted)}
+ else{details(M,579,full);table(M,838,full);fixed(M,1480,full);txt("월평균 유지비  "+money(v.meanMonth),M,1711+expense.extra,26,p.accent);txt("입력된 월만 합산 · 미입력은 —",R,1711+expense.extra,22,p.muted,"right");}
 }
-root.AnnualReport={formats,format,unit,money,render};
+root.AnnualReport={formats,format,unit,money,dimensions,render};
 })(window);

@@ -213,3 +213,9 @@ button.annual-table-row:hover{border-color:#a0b76e}button.annual-table-row[aria-
 [data-theme=dark] .home-install .pwa-tag{color:#a5b5bc}
 .home-install p{font-size:calc(12px * var(--ui-font-scale,1));color:#687781;margin:0;line-height:1.6;word-break:keep-all}
 [data-theme=dark] .home-install p{color:#a5b5bc}
+
+/* Unified named expense editor and external-link note. */
+#addExpense,#annualAddExpense{white-space:normal;word-break:keep-all;line-height:1.45}
+.expense{min-width:0;align-items:center}.expense-category{grid-column:1/-1;display:flex;align-items:center;gap:7px;color:var(--muted,#75838d);font-size:calc(11px * var(--ui-font-scale,1));line-height:1.5;padding:0 2px 5px}.expense-category input{width:16px;min-width:16px;height:16px;min-height:16px;margin:0;padding:0;accent-color:#82a849}.expense-category span{min-width:0}[data-theme=dark] .expense-category{color:#acbcc4}.opinet-action{min-width:0;align-self:center;text-align:center}.opinet-note{display:block;font-size:calc(10px * var(--ui-font-scale,1));color:#77838d;line-height:1.5;margin-top:5px;word-break:keep-all}[data-theme=dark] .opinet-note{color:#a2afb8}
+
+.annual-cost-fields{margin-top:14px}
