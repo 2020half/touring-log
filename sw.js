@@ -5,7 +5,7 @@ const scope = self.registration.scope;
 const PREFIX = "touring-log-pwa:" + scope + ":";
 const CACHE_NAME = PREFIX + BUILD_VERSION;
 const SHELL_FILES = [
-  "index.html", "manifest.webmanifest", "styles.css", "pwa.js",
+  "index.html", "manifest.webmanifest", "styles.css", "pwa.js", "changelog.js",
   "calculator.js", "appearance.js",
   "instruments.js", "report-layout.js", "annual-calculator.js", "report-data.js",
   "report-ocr.js", "app.js", "annual-report.js", "annual.js", "remote-controls.js",

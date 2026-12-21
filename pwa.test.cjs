@@ -34,5 +34,12 @@ const request=(url,opts)=>{let p;handlers.fetch({request:new FakeRequest(url,opt
  for(const token of ["avgFuel","priceUpdated","refreshFuel","applyFuel","fuel-data.js","fuel-status.js","OPINET_DATA","reloadFuelData"])assert.ok(!html.includes(token)&&!app.includes(token),"retired price widget: "+token);
  assert.match(html,/id="fuelType"/);assert.match(html,/id="gasPrice"/);assert.match(app,/s\[fuelKey\(\)\]=\$\("gasPrice"\)\.value/);
  const workflow=read(".github/workflows/update-fuel.yml");assert.ok(!workflow.includes("schedule:")&&!workflow.includes("OPINET_API_KEY")&&!workflow.includes("refresh-prices.cjs"));
- console.log("PASS: PWA manifest/icons, offline scope, deployment version, Opinet links on both report pages, no live price polling");
+ // Changelog is newest first, starts at 0.0, and opens/closes from the footer.
+ const releases=require("./changelog.js");assert.equal(releases.at(-1).version,"0.0");assert.equal(new Set(releases.map(r=>r.version)).size,releases.length);assert.ok(releases.every((r,i)=>r.version===`0.${releases.length-1-i}`&&r.changes.length&&r.changes.length<=3));
+ assert.ok(html.indexOf('id="updateLogButton"')<html.indexOf('class="button ghost feedback-link"'));assert.match(html,/<dialog id="updateLogDialog"/);assert.ok(current.has(scope+"changelog.js"));
+ class Element{constructor(){this.children=[];this.events={};this.open=false;this.scrollTop=99}append(...children){this.children.push(...children)}addEventListener(name,fn){this.events[name]=fn}showModal(){this.open=true}close(){this.open=false}focus(){this.focused=true}}
+ const logNodes=Object.fromEntries(["updateLogButton","updateLogDialog","updateLogList","updateLogClose","updateLogVersion"].map(id=>[id,new Element()]));
+ vm.runInNewContext(read("changelog.js"),{document:{getElementById:id=>logNodes[id],createElement:()=>new Element(),createTextNode:text=>text}});
+ assert.equal(logNodes.updateLogList.children.length,releases.length);assert.equal(logNodes.updateLogVersion.textContent,"현재 버전 v"+releases[0].version);logNodes.updateLogButton.events.click();assert.equal(logNodes.updateLogDialog.open,true);assert.equal(logNodes.updateLogDialog.scrollTop,0);logNodes.updateLogClose.events.click();assert.equal(logNodes.updateLogDialog.open,false);assert.ok(logNodes.updateLogButton.focused);
+ console.log("PASS: PWA manifest/icons, offline scope, deployment version, Opinet links and changelog dialog");
 })().catch(e=>{console.error(e);process.exitCode=1});
