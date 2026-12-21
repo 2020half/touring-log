@@ -46,6 +46,10 @@ function syncInputFields(editing=null){
   if(k!==editing){el.value=manual?String(inputDraft[k]):automatic?String(Number(row[k].toFixed(["days","idle","gross","paid","points","total","fixedTotal"].includes(k)?0:2))):""}
   if(C.derivedKeys.includes(k)){$("annual-tag-"+k).textContent=manual?"직접 입력":automatic?"자동 계산":"계산값 없음";$("annual-reset-"+k).disabled=!manual;$("annual-label-"+k).className="field"+(manual?" manual":"")}
  }
+ // Do not show empty optional cost subtotals before an expense is added.
+ const hasExpenses=(inputDraft.expenses||[]).length>0;
+ $("annual-label-extraTotal").hidden=!hasExpenses;
+ $("annual-label-fixedTotal").hidden=!hasExpenses&&row.fixedTotal===null;
  $("annualCalcStatus").textContent=errors.join(" · ");
  $("annualCostTotal").textContent=row.fixedTotal===null?"":"추가 비용 "+money(row.fixedTotal)+"  ·  차량 총비용 "+money((row.total??0)+row.fixedTotal);
 }

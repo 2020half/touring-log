@@ -4,6 +4,7 @@
 // project conversation, and GitHub commits. Add the next release at the top;
 // keep the public summary focused on features that are still available.
 const releases=[
+ {version:"0.14",title:"연간 유지비 입력 화면 개선",changes:["기타 유지비를 추가했을 때만 관련 비용 합계 표시"]},
  {version:"0.13",title:"기타 유지비 입력 통합",changes:["월간·연간에서 비용 항목 이름과 금액을 자유롭게 입력하고 합산 구분 유지","리포트에 사용자 지정 비용 항목별 금액 표시","오피넷 연결 안내 추가"]},
  {version:"0.12",title:"업데이트 로그 추가",changes:["페이지 하단에서 버전별 변경 사항 확인"]},
  {version:"0.11",title:"오피넷 바로가기 및 PWA 안내",changes:["월간·연간 정산에서 전국 평균 유가 확인하기 버튼 제공","앱 설치 버튼 아래 #PWA 표시"]},

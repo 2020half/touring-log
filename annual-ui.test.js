@@ -39,11 +39,15 @@ console.log("PASS: home entry, logo and choice routes; returning to annual prese
 assert.equal((html.match(/한국석유공사 오피넷으로 연결됩니다/g)||[]).length,2);
 assert(!html.includes('id="fixedFields"')&&!html.includes('id="annualFixedFields"'));
 $("annualMonth").value="5";$("annualMonth").onchange();$("annualInputMode").value="manual";$("annualInputMode").onchange();input("gross",60000);
+assert.equal($("annual-label-extraTotal").hidden,true);assert.equal($("annual-label-fixedTotal").hidden,true);assert.equal($("annual-label-total").hidden,false);
+// The first add reveals both subtotals, deleting that last item hides them again.
+$("annualAddExpense").onclick();assert.equal($("annual-label-extraTotal").hidden,false);assert.equal($("annual-label-fixedTotal").hidden,false);
+$("annualExtras").children[0].children[2].onclick();assert.equal($("annual-label-extraTotal").hidden,true);assert.equal($("annual-label-fixedTotal").hidden,true);
 $("annualAddExpense").onclick();let item=$("annualExtras").children[0];assert.equal(item.children[0].value,"기타 유지비");item.children[0].value="엔진오일 교체";item.children[0].oninput();item.children[1].value="30000";item.children[1].oninput();
 $("annualAddExpense").onclick();item=$("annualExtras").children[1];item.children[0].value="보험료 갱신";item.children[0].oninput();item.children[1].value="90000";item.children[1].oninput();item.children[3].children[0].checked=true;item.children[3].children[0].onchange();
 assert.equal($("annual-field-extraTotal").value,"30000");assert.equal($("annual-field-total").value,"90000");assert.equal($("annual-field-fixedTotal").value,"90000");
-$("annualApplyMonth").onclick();$("annualMonth").value="5";$("annualMonth").onchange();assert.equal($("annualExtras").children[0].children[0].value,"엔진오일 교체");assert.equal($("annualExtras").children[1].children[3].children[0].checked,true);
-$("annualExtras").children[0].children[2].onclick();assert.equal($("annual-field-total").value,"60000");$("annualClearInput").onclick();assert.equal($("annualExtras").children.length,0);$("annualRestoreMonth").onclick();assert.equal($("annualTotalMetric").textContent,"110000원");
+$("annualApplyMonth").onclick();$("annualMonth").value="5";$("annualMonth").onchange();assert.equal($("annualExtras").children[0].children[0].value,"엔진오일 교체");assert.equal($("annualExtras").children[1].children[3].children[0].checked,true);assert.equal($("annual-label-extraTotal").hidden,false);
+$("annualExtras").children[0].children[2].onclick();assert.equal($("annual-field-total").value,"60000");$("annualClearInput").onclick();assert.equal($("annualExtras").children.length,0);assert.equal($("annual-label-extraTotal").hidden,true);assert.equal($("annual-label-fixedTotal").hidden,true);$("annualRestoreMonth").onclick();assert.equal($("annualTotalMetric").textContent,"110000원");
 console.log("PASS: annual named expense editing, deletion, automatic subtotals, category persistence and reset");
 const drawCalls=[],ctx={setTransform(){},fillRect(){},beginPath(){},roundRect(){},fill(){},save(){},restore(){},fillText(t,x,y,max){drawCalls.push({t,x,y,max})}};
 const drawRoot={document,console,TouringMonthly:{drawLogo(){}}};drawRoot.window=drawRoot;
