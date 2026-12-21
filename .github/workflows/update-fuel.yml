@@ -5,6 +5,8 @@ on:
   workflow_dispatch:
   schedule:
     - cron: '17 0,6,12,18 * * *'
+    - cron: '47 0 * * *'
+    - cron: '17 1,2 * * *'
 permissions:
   contents: read
 concurrency:
@@ -34,6 +36,7 @@ jobs:
           node annual-ui.test.js
           node remote-controls.test.js
           node report-layout.test.js
+          node pwa.test.cjs
       - name: Fetch Opinet prices
         id: prices
         continue-on-error: true
@@ -54,6 +57,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/touring-site"
           git archive HEAD | tar -x -C "$RUNNER_TEMP/touring-site"
+          node pwa-stamp.cjs "$RUNNER_TEMP/touring-site"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ${{ runner.temp }}/touring-site

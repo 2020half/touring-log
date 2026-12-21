@@ -195,3 +195,10 @@ button.annual-table-row:hover{border-color:#a0b76e}button.annual-table-row[aria-
 [data-theme=dark] .home-choice:hover .home-arrow{background:var(--green);color:#1c3217;border-color:var(--green)}
 @media(max-width:680px){.home-page{min-height:0;padding-block:38px 44px}.home-intro{margin-bottom:24px}.home-intro h1{font-size:calc(29px * var(--ui-font-scale,1))}.home-intro p{font-size:calc(13px * var(--ui-font-scale,1))}.home-choices{grid-template-columns:1fr;gap:14px}.home-choice{min-height:210px;gap:23px;padding:23px 22px 25px;border-radius:15px}.home-choice h2{font-size:calc(23px * var(--ui-font-scale,1))}.home-choice p{padding-right:32px}.home-arrow{right:17px;bottom:20px;width:34px;height:34px}.home-calendar{width:44px;height:42px;padding:13px 6px 6px}.home-calendar:after{left:8px;box-shadow:18px 0 currentColor}}
 @media(prefers-reduced-motion:reduce){.home-choice,.home-arrow{transition:none}.home-choice:hover{transform:none}}
+.home-install{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:20px;text-align:center}
+.home-install:has(>button[hidden]){display:none}
+.home-install .button{min-width:140px;padding:12px 20px}
+.home-install p{font-size:calc(12px * var(--ui-font-scale,1));color:#687781;margin:0;line-height:1.6;word-break:keep-all}
+[data-theme=dark] .home-install p{color:#a5b5bc}
+.price-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;flex-shrink:0}
+@media(max-width:680px){.price-actions{width:100%}.price-actions button{flex:1;min-width:0;width:auto}}

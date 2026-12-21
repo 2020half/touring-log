@@ -32,14 +32,20 @@ function updatePriceLabel(){
  $("priceUpdated").textContent=success!==null?"마지막 정상 갱신 "+FuelStatus.formatTime(success):"마지막 정상 갱신 시간 미확인";
  $("priceUpdated").hidden=!hosted&&success===null;
 }
-async function reloadFuelData(){
+async function reloadFuelData(manual=false){
  if(location.protocol!=="https:"&&location.protocol!=="http:")return;
+ let received=false;
  try{
-  const response=await fetch(new URL("fuel-data.js",location.href),{cache:"no-store"});
-  if(response.ok){const next=FuelStatus.parse(await response.text());if(FuelStatus.accept(window.OPINET_DATA,next))window.OPINET_DATA=next}
+  const url=new URL("fuel-data.js",location.href);
+  if(manual)url.searchParams.set("refresh",String(Date.now()));
+  const response=await fetch(url,{cache:"no-store"});
+  if(response.ok){const next=FuelStatus.parse(await response.text());if(FuelStatus.accept(window.OPINET_DATA,next)){window.OPINET_DATA=next;received=true}}
  }catch{}
  updatePriceLabel();
+ if(manual){const d=FuelStatus.status(window.OPINET_DATA,s.fuelType,Date.now(),true);toast(!received?"최신 유가를 불러오지 못했습니다.":d.available&&d.date===d.today?"오늘 날짜의 전국 평균가를 확인했습니다.":"오늘 가격이 아직 반영되지 않았습니다.")}
 }
+$("refreshFuel").hidden=!/^https?:$/.test(location.protocol);
+$("refreshFuel").onclick=async()=>{const b=$("refreshFuel");if(b.disabled)return;b.disabled=true;b.textContent="조회 중…";try{await reloadFuelData(true)}finally{b.disabled=false;b.textContent="유가 갱신"}};
 document.addEventListener("visibilitychange",()=>{if(!document.hidden){updatePriceLabel();reloadFuelData()}});
 setInterval(updatePriceLabel,60000);
 setInterval(reloadFuelData,600000);

@@ -8,7 +8,7 @@ function quote(data,type,now=Date.now()){
  return {date,source,value,available:dateValid(date,now)&&typeof value==="number"&&Number.isFinite(value)&&value>=100&&value<=10000};
 }
 function timestamp(value,now){const ts=typeof value==="string"?Date.parse(value):NaN;return Number.isFinite(ts)&&ts<=now+300000?ts:null}
-function nextRun(now){const d=new Date(now);const start=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate());for(const h of [0,6,12,18,24]){const t=start+h*3600000+17*60000;if(t>now)return t}return start+day+17*60000}
+function nextRun(now){const d=new Date(now);const start=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate());for(const minute of [17,47,77,137,377,737,1097,1457]){const t=start+minute*60000;if(t>now)return t}return start+day+17*60000}
 function formatTime(value){return new Intl.DateTimeFormat("ko-KR",{timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(value)}
 function status(data,type,now=Date.now(),hosted=false){
  const q=quote(data,type,now),today=kst(now),success=timestamp(data?.lastSuccessAt,now),attempt=timestamp(data?.lastAttemptAt,now),warnings=[];

@@ -30,7 +30,8 @@ const response=(d=date,lpg=1150)=>JSON.stringify({RESULT:{OIL:[{PRODCD:"B027",TR
  assert.equal(success.ok,true);assert.equal(calls,2);assert.equal(success.data.lpg,1150);assert.equal(success.data.lastSuccessAt,now.toISOString());assert.equal(success.data.refreshStatus,"ok");assert.ok(!JSON.stringify(success).includes(options.key));
  const status=ui.status(failed.data,"lpg",+now,true);assert.equal(status.available,true);assert.equal(status.stale,true);assert.equal(status.warnings.length>=2,true);
  assert.equal(ui.status(success.data,"lpg",+now,true).warnings.length,0);
- assert.equal(ui.nextRun(Date.parse("2026-12-21T00:17:00Z")),Date.parse("2026-12-21T06:17:00Z"));
+ assert.equal(ui.nextRun(Date.parse("2026-12-21T00:17:00Z")),Date.parse("2026-12-21T00:47:00Z"));
+ assert.equal(ui.nextRun(Date.parse("2026-12-21T00:47:00Z")),Date.parse("2026-12-21T01:17:00Z"));
  assert.deepEqual(ui.parse("window.OPINET_DATA = "+JSON.stringify(success.data)+";"),success.data);
  assert.equal(ui.parse("window.OPINET_DATA = {}; alert(1);"),null);
  assert.equal(ui.accept(previous,failed.data,+now),true);assert.equal(ui.accept(success.data,{...success.data,lastAttemptAt:previous.lastSuccessAt},+now),false);

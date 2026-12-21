@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "투어링 로그 - 차량 유지비",
+  "short_name": "투어링 로그",
+  "description": "월간 및 연간 차량 유지비 정산",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111b23",
+  "theme_color": "#111b23",
+  "icons": [
+    {"src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
