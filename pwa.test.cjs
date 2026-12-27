@@ -34,6 +34,7 @@ const request=(url,opts)=>{let p;handlers.fetch({request:new FakeRequest(url,opt
  for(const token of ["avgFuel","priceUpdated","refreshFuel","applyFuel","fuel-data.js","fuel-status.js","OPINET_DATA","reloadFuelData"])assert.ok(!html.includes(token)&&!app.includes(token),"retired price widget: "+token);
  assert.match(html,/id="fuelType"/);assert.match(html,/id="gasPrice"/);assert.match(app,/s\[fuelKey\(\)\]=\$\("gasPrice"\)\.value/);
  const workflow=read(".github/workflows/update-fuel.yml");assert.ok(!workflow.includes("schedule:")&&!workflow.includes("OPINET_API_KEY")&&!workflow.includes("refresh-prices.cjs"));
+ assert.ok(!html.includes("chatgpt-credit"),"footer credit removed");
  // Changelog is newest first, starts at 0.0, and opens/closes from the footer.
  const releases=require("./changelog.js");assert.equal(releases.at(-1).version,"0.0");assert.equal(new Set(releases.map(r=>r.version)).size,releases.length);assert.ok(releases.every((r,i)=>r.version===`0.${releases.length-1-i}`&&r.changes.length&&r.changes.length<=3));
  assert.ok(html.indexOf('id="updateLogButton"')<html.indexOf('class="button ghost feedback-link"'));assert.match(html,/<dialog id="updateLogDialog"/);assert.ok(current.has(scope+"changelog.js"));
